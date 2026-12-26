@@ -1,0 +1,26 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Space Needle Winds & Pier 54 Finale — High-Stakes Noir Tension
+[SOUNDTRACK]
+Name = TENSION
+WaitMinMs = 1200
+WaitMaxMs = 3400
+NoImmediateRepeat = true
+Volume = 0.76
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_tension_ostinato.mp3
+Weight = 4
+FadeInMs = 200
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_crane_motif_a.mp3
+Weight = 2
+FadeInMs = 300
+
+[NODE_3]
+Type = Play
+Clip = audio/phrases/phr_cellar_cello.mp3
+Weight = 2
+FadeInMs = 350

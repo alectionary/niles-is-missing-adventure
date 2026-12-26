@@ -1,0 +1,26 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Title & Case Closed Ending Soundtracks
+[SOUNDTRACK]
+Name = TITLE
+WaitMinMs = 1800
+WaitMaxMs = 4200
+NoImmediateRepeat = true
+Volume = 0.74
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_crane_motif_a.mp3
+Weight = 4
+FadeInMs = 300
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_holmes_sigh.mp3
+Weight = 2
+FadeInMs = 450
+
+[NODE_3]
+Type = Play
+Clip = audio/phrases/phr_crane_motif_b.mp3
+Weight = 3
+FadeInMs = 400

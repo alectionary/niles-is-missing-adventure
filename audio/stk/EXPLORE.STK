@@ -1,0 +1,32 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Seattle Main Investigation — Frasier Lounge Swing x Robert Holmes Noir
+[SOUNDTRACK]
+Name = EXPLORE
+WaitMinMs = 2200
+WaitMaxMs = 5800
+NoImmediateRepeat = true
+Volume = 0.72
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_crane_motif_a.mp3
+Weight = 3
+FadeInMs = 350
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_crane_motif_b.mp3
+Weight = 3
+FadeInMs = 450
+
+[NODE_3]
+Type = Play
+Clip = audio/phrases/phr_frasier_walk.mp3
+Weight = 2
+FadeInMs = 200
+
+[NODE_4]
+Type = Play
+Clip = audio/phrases/phr_holmes_sigh.mp3
+Weight = 2
+FadeInMs = 500

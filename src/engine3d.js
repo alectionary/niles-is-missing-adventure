@@ -1,0 +1,469 @@
+// Three.js WebGL 3D Engine with authentic Gabriel Knight 3 free-roam & follow camera,
+// click-to-walk navigation, Eddie companion AI, rain particles, and hotspot raycasting.
+import * as THREE from "../vendor/three.module.min.js";
+import { animateCharacter, createCharacter } from "./characters.js";
+
+export class Engine3D {
+  constructor(canvas, callbacks) {
+    this.canvas = canvas;
+    this.cb = callbacks;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 140);
+
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+
+    // GK3 Camera State (Free-Roam + Follow)
+    this.camMode = "follow"; // "follow" | "free"
+    this.camPos = new THREE.Vector3(0, 3.2, 6.2);
+    this.camYaw = 0;
+    this.camPitch = -0.22;
+    this.targetCamPos = null;
+    this.targetYaw = null;
+    this.targetPitch = null;
+    this.bounds = { minX: -6, maxX: 6, minZ: -5, maxZ: 5, maxY: 6.5 };
+
+    // Actors & Hotspots
+    this.sceneGroup = null;
+    this.protagonist = null;
+    this.eddie = null;
+    this.npcs = new Map();
+    this.hotspots = []; // { mesh, id, label, type, lookAt, walkPos }
+    this.floorMesh = null;
+    this.rainSystem = null;
+    this.windStrength = 0;
+    this.customUpdater = null;
+
+    // Navigation
+    this.walkTarget = null;
+    this.onWalkDone = null;
+    this.talkingActor = null;
+
+    // Raycasting & Input
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.hovered = null;
+    this.keys = new Set();
+    this.dragging = false;
+    this.dragButton = 0;
+    this.dragMoved = false;
+    this.lastMouse = { x: 0, y: 0 };
+
+    // Highlight ring for floor click / hover
+    const ringGeo = new THREE.RingGeometry(0.18, 0.28, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.walkMarker = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: 0xe6c36a, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    this.walkMarker.visible = false;
+    this.scene.add(this.walkMarker);
+
+    this._bindEvents();
+    this.resize();
+  }
+
+  _bindEvents() {
+    window.addEventListener("resize", () => this.resize());
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      const k = e.key.toLowerCase();
+      this.keys.add(k);
+      if (k === "c" && !e.repeat) {
+        this.toggleCameraMode();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.key.toLowerCase());
+    });
+
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.canvas.addEventListener("pointerdown", (e) => {
+      this.dragging = true;
+      this.dragButton = e.button;
+      this.dragMoved = false;
+      this.lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("pointermove", (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      if (this.dragging) {
+        const dx = e.clientX - this.lastMouse.x;
+        const dy = e.clientY - this.lastMouse.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) this.dragMoved = true;
+        if (this.dragMoved && (this.dragButton === 2 || e.shiftKey || this.camMode === "free" || this.dragButton === 0)) {
+          // Right-drag or drag-orbit smoothly pans camera like GK3
+          if (this.dragButton === 2 || e.shiftKey || Math.abs(dx) + Math.abs(dy) > 8) {
+            this.targetCamPos = null;
+            this.camYaw -= dx * 0.0052;
+            this.camPitch = Math.max(-0.75, Math.min(0.45, this.camPitch - dy * 0.0042));
+            this.lastMouse = { x: e.clientX, y: e.clientY };
+          }
+        }
+      } else {
+        this._updateHover(e.clientX, e.clientY);
+      }
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (!this.dragging) return;
+      const wasDrag = this.dragMoved;
+      const btn = this.dragButton;
+      this.dragging = false;
+      if (wasDrag) return;
+      if (e.target !== this.canvas) return;
+      if (btn === 0) {
+        this._handleClick(e.clientX, e.clientY);
+      }
+    });
+    this.canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.targetCamPos = null;
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.camPitch, this.camYaw, 0, "YXZ"));
+      this.camPos.addScaledVector(forward, -Math.sign(e.deltaY) * 0.65);
+      this._clampCamera();
+    }, { passive: false });
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  toggleCameraMode(forceMode) {
+    this.camMode = forceMode || (this.camMode === "follow" ? "free" : "follow");
+    this.cb.onCameraMode?.(this.camMode);
+  }
+
+  applyCameraPreset(pos, lookAt) {
+    this.targetCamPos = new THREE.Vector3(pos[0], pos[1], pos[2]);
+    const dir = new THREE.Vector3(lookAt[0] - pos[0], lookAt[1] - pos[1], lookAt[2] - pos[2]).normalize();
+    this.targetYaw = Math.atan2(-dir.x, -dir.z);
+    this.targetPitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+  }
+
+  snapCamera(pos, lookAt) {
+    this.camPos.set(pos[0], pos[1], pos[2]);
+    const dir = new THREE.Vector3(lookAt[0] - pos[0], lookAt[1] - pos[1], lookAt[2] - pos[2]).normalize();
+    this.camYaw = Math.atan2(-dir.x, -dir.z);
+    this.camPitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+    this.targetCamPos = null;
+  }
+
+  loadBuiltScene(built, protagonistKind, hasEddie, wearingDisguise) {
+    if (this.sceneGroup) {
+      this.scene.remove(this.sceneGroup);
+    }
+    this.sceneGroup = built.group;
+    this.scene.add(this.sceneGroup);
+
+    this.scene.background = new THREE.Color(built.bgColor ?? 0x161d26);
+    this.scene.fog = new THREE.FogExp2(built.fogColor ?? 0x1a222d, built.fogDensity ?? 0.032);
+
+    this.bounds = built.bounds || { minX: -5.5, maxX: 5.5, minZ: -4.5, maxZ: 4.5, maxY: 6.2 };
+    this.floorMesh = built.floorMesh;
+    this.hotspots = built.hotspots || [];
+    this.npcs = built.npcs || new Map();
+    this.windStrength = built.windStrength || 0;
+    this.customUpdater = built.onUpdate || null;
+    this.walkTarget = null;
+    this.onWalkDone = null;
+    this.walkMarker.visible = false;
+
+    // Protagonist
+    this.protagonist = createCharacter(protagonistKind, { disguise: wearingDisguise && protagonistKind === "frasier" });
+    const sp = built.spawn || [0, 0, 2.2];
+    this.protagonist.position.set(sp[0], sp[1], sp[2]);
+    this.protagonist.rotation.y = built.spawnRot ?? Math.PI;
+    this.sceneGroup.add(this.protagonist);
+
+    // Companion Eddie (when recruited and playing Frasier)
+    this.eddie = null;
+    if (hasEddie && protagonistKind === "frasier") {
+      this.eddie = createCharacter("eddie");
+      this.eddie.position.set(sp[0] - 0.85, sp[1], sp[2] + 0.55);
+      this.sceneGroup.add(this.eddie);
+      // Allow clicking Eddie directly (for fur/petting/talking!)
+      this.hotspots.push({
+        id: "eddie_companion",
+        label: "Eddie",
+        object: this.eddie,
+        walkPos: null,
+        verbs: ["look", "talk", "take", "bonmot"],
+      });
+    }
+
+    // Rain particle curtain if exterior or panoramic
+    if (this.rainSystem) {
+      this.scene.remove(this.rainSystem);
+      this.rainSystem = null;
+    }
+    if (built.rain) {
+      this._createRain(built.rain === "heavy" ? 750 : 320);
+    }
+
+    // Snap camera to initial GK3 establishing angle
+    const cam = built.defaultCam || { pos: [0, 3.0, 6.8], look: [0, 1.3, 0] };
+    this.snapCamera(cam.pos, cam.look);
+  }
+
+  setDisguiseVisible(visible) {
+    if (this.protagonist?.userData?.rig?.disguiseGroup) {
+      this.protagonist.userData.rig.disguiseGroup.visible = !!visible;
+    }
+  }
+
+  setTalkingActor(actorId) {
+    // Clear previous
+    if (this.protagonist?.userData?.rig) this.protagonist.userData.rig.talking = false;
+    for (const npc of this.npcs.values()) {
+      if (npc.userData?.rig) npc.userData.rig.talking = false;
+    }
+    if (!actorId) return;
+    if (actorId === "frasier" || actorId === "niles") {
+      if (this.protagonist?.userData?.rig?.kind === actorId) {
+        this.protagonist.userData.rig.talking = true;
+      }
+    }
+    const npc = this.npcs.get(actorId);
+    if (npc?.userData?.rig) npc.userData.rig.talking = true;
+  }
+
+  walkProtagonistTo(x, z, onDone) {
+    const cx = Math.max(this.bounds.minX + 0.5, Math.min(this.bounds.maxX - 0.5, x));
+    const cz = Math.max(this.bounds.minZ + 0.5, Math.min(this.bounds.maxZ - 0.5, z));
+    this.walkTarget = new THREE.Vector3(cx, 0, cz);
+    this.onWalkDone = onDone || null;
+    this.walkMarker.position.set(cx, 0.03, cz);
+    this.walkMarker.visible = true;
+  }
+
+  _createRain(count) {
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 28;
+      pos[i * 3 + 1] = Math.random() * 14;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 28;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xb9cee0,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.55,
+    });
+    this.rainSystem = new THREE.Points(geo, mat);
+    this.scene.add(this.rainSystem);
+  }
+
+  _raycastHotspot() {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = [];
+    for (const h of this.hotspots) {
+      if (!h.object || !h.object.visible) continue;
+      h.object.traverse((child) => {
+        if (child.isMesh) {
+          child.userData._hotspot = h;
+          meshes.push(child);
+        }
+      });
+    }
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    return hits.length ? hits[0].object.userData._hotspot : null;
+  }
+
+  _updateHover(clientX, clientY) {
+    const hit = this._raycastHotspot();
+    if (hit !== this.hovered) {
+      this.hovered = hit;
+      this.canvas.style.cursor = hit ? "pointer" : "crosshair";
+      this.cb.onHover?.(hit, clientX, clientY);
+    } else if (hit) {
+      this.cb.onHoverMove?.(clientX, clientY);
+    }
+  }
+
+  _handleClick(clientX, clientY) {
+    const hit = this._raycastHotspot();
+    if (hit) {
+      this.cb.onHotspotClick?.(hit, clientX, clientY);
+      return;
+    }
+    if (this.floorMesh) {
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hits = this.raycaster.intersectObject(this.floorMesh, false);
+      if (hits.length) {
+        const pt = hits[0].point;
+        this.cb.onFloorClick?.(pt.x, pt.z);
+        this.walkProtagonistTo(pt.x, pt.z);
+      }
+    }
+  }
+
+  _clampCamera() {
+    this.camPos.x = Math.max(this.bounds.minX - 2.2, Math.min(this.bounds.maxX + 2.2, this.camPos.x));
+    this.camPos.z = Math.max(this.bounds.minZ - 2.2, Math.min(this.bounds.maxZ + 3.2, this.camPos.z));
+    this.camPos.y = Math.max(0.75, Math.min(this.bounds.maxY || 6.5, this.camPos.y));
+  }
+
+  update() {
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.elapsed += dt;
+
+    // 1. Camera controls (GK3 Free-Roam WASD / Arrows + Q/E orbit)
+    const moveSpeed = 4.6 * dt;
+    const rotSpeed = 1.65 * dt;
+    const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
+
+    let manualCam = false;
+    if (this.keys.has("w") || this.keys.has("arrowup")) {
+      this.camPos.addScaledVector(forward, moveSpeed);
+      manualCam = true;
+    }
+    if (this.keys.has("s") || this.keys.has("arrowdown")) {
+      this.camPos.addScaledVector(forward, -moveSpeed);
+      manualCam = true;
+    }
+    if (this.keys.has("a") || this.keys.has("arrowleft")) {
+      this.camPos.addScaledVector(right, -moveSpeed);
+      manualCam = true;
+    }
+    if (this.keys.has("d") || this.keys.has("arrowright")) {
+      this.camPos.addScaledVector(right, moveSpeed);
+      manualCam = true;
+    }
+    if (this.keys.has("q")) {
+      this.camYaw += rotSpeed;
+      manualCam = true;
+    }
+    if (this.keys.has("e")) {
+      this.camYaw -= rotSpeed;
+      manualCam = true;
+    }
+    if (this.keys.has("r")) {
+      this.camPos.y += moveSpeed * 0.7;
+      manualCam = true;
+    }
+    if (this.keys.has("f")) {
+      this.camPos.y -= moveSpeed * 0.7;
+      manualCam = true;
+    }
+
+    if (manualCam) {
+      this.targetCamPos = null;
+      if (this.camMode === "follow") this.toggleCameraMode("free");
+      this._clampCamera();
+    } else if (this.targetCamPos) {
+      this.camPos.lerp(this.targetCamPos, Math.min(1, dt * 4.5));
+      if (this.targetYaw !== null) {
+        let diff = this.targetYaw - this.camYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.camYaw += diff * Math.min(1, dt * 4.5);
+      }
+      if (this.targetPitch !== null) {
+        this.camPitch += (this.targetPitch - this.camPitch) * Math.min(1, dt * 4.5);
+      }
+      if (this.camPos.distanceTo(this.targetCamPos) < 0.04) {
+        this.targetCamPos = null;
+      }
+    }
+
+    this.camera.position.copy(this.camPos);
+    this.camera.rotation.order = "YXZ";
+    this.camera.rotation.y = this.camYaw;
+    this.camera.rotation.x = this.camPitch;
+    this.camera.rotation.z = 0;
+
+    // 2. Protagonist click-to-walk
+    if (this.protagonist && this.walkTarget) {
+      const dx = this.walkTarget.x - this.protagonist.position.x;
+      const dz = this.walkTarget.z - this.protagonist.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.14) {
+        this.walkTarget = null;
+        this.walkMarker.visible = false;
+        this.protagonist.userData.rig.walking = false;
+        const done = this.onWalkDone;
+        this.onWalkDone = null;
+        if (done) done();
+      } else {
+        const step = Math.min(dist, 2.8 * dt);
+        this.protagonist.position.x += (dx / dist) * step;
+        this.protagonist.position.z += (dz / dist) * step;
+        const desiredRot = Math.atan2(dx, dz);
+        let rDiff = desiredRot - this.protagonist.rotation.y;
+        while (rDiff > Math.PI) rDiff -= Math.PI * 2;
+        while (rDiff < -Math.PI) rDiff += Math.PI * 2;
+        this.protagonist.rotation.y += rDiff * Math.min(1, dt * 10);
+        this.protagonist.userData.rig.walking = true;
+      }
+    }
+
+    // 3. Eddie follows Frasier faithfully
+    if (this.eddie && this.protagonist) {
+      const targetX = this.protagonist.position.x - Math.sin(this.protagonist.rotation.y) * 0.95 - 0.35;
+      const targetZ = this.protagonist.position.z - Math.cos(this.protagonist.rotation.y) * 0.95 + 0.25;
+      const edx = targetX - this.eddie.position.x;
+      const edz = targetZ - this.eddie.position.z;
+      const edist = Math.hypot(edx, edz);
+      if (edist > 0.38) {
+        const estep = Math.min(edist, 3.1 * dt);
+        this.eddie.position.x += (edx / edist) * estep;
+        this.eddie.position.z += (edz / edist) * estep;
+        this.eddie.rotation.y = Math.atan2(edx, edz);
+        this.eddie.userData.rig.walking = true;
+      } else {
+        this.eddie.userData.rig.walking = false;
+      }
+      animateCharacter(this.eddie, dt, this.elapsed);
+    }
+
+    if (this.protagonist) animateCharacter(this.protagonist, dt, this.elapsed);
+    for (const npc of this.npcs.values()) {
+      animateCharacter(npc, dt, this.elapsed);
+    }
+
+    // 4. Rain animation
+    if (this.rainSystem) {
+      const attr = this.rainSystem.geometry.getAttribute("position");
+      const arr = attr.array;
+      const wind = this.windStrength * (Math.sin(this.elapsed * 0.8) > 0.35 ? 1 : 0.2);
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i] += wind * dt * 5.5;
+        arr[i + 1] -= dt * 11.5;
+        if (arr[i + 1] < 0) {
+          arr[i + 1] = 13 + Math.random() * 2;
+          arr[i] = (Math.random() - 0.5) * 28;
+        }
+      }
+      attr.needsUpdate = true;
+    }
+
+    if (this.walkMarker.visible) {
+      const s = 1 + Math.sin(this.elapsed * 7) * 0.12;
+      this.walkMarker.scale.set(s, s, s);
+    }
+
+    this.customUpdater?.(dt, this.elapsed);
+    this.renderer.render(this.scene, this.camera);
+  }
+}

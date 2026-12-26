@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Niles is Missing — Frasier: Niles in Peril (1999 3D Mystery Adventure)</title>
+  <meta name="description" content="A 1999 Gabriel Knight 3-style low-poly 3D mystery adventure across rainy Seattle. Find Niles, decode clues on KACL-780 SIDNEY, and outwit the Cork Crew.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect fill='%2329170f' width='16' height='16'/%3E%3Ctext x='3' y='13' font-size='12' font-family='Georgia' fill='%23e2c06b'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Top 1999 Sierra Brass & Walnut HUD Bar -->
+    <header id="hud-bar">
+      <div class="hud-left">
+        <span id="hud-protagonist" class="hud-protag">FRASIER CRANE</span>
+        <div class="hud-time">
+          <strong id="hud-day">DAY 1 · TUESDAY · 10:00 AM – 12:00 PM</strong>
+          <span id="hud-location">Elliott Bay Apartment</span>
+        </div>
+        <div id="hud-pips" class="hud-pips" aria-label="Time Block Progress"></div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric" title="Sierra Adventure Score">
+          <span>Score</span>
+          <strong id="hud-score">000 / 500</strong>
+        </div>
+        <div class="metric" title="Niles 100-Point Palate Rating">
+          <span>Palate</span>
+          <strong id="hud-palate">100/100</strong>
+        </div>
+        <div class="metric" title="Ransom Wine Bottles Recovered (16+ for Master Vintage Ending)">
+          <span>Bottles</span>
+          <strong id="hud-bottles">0</strong>
+        </div>
+      </div>
+
+      <nav class="hud-actions" aria-label="Game Tools">
+        <button type="button" id="btn-inventory" class="hud-btn">🧰 Attaché</button>
+        <button type="button" id="btn-sidney" class="hud-btn">🖥️ SIDNEY</button>
+        <button type="button" id="btn-bulldog" class="hud-btn" title="Call Bulldog's Gonzo Sports Show for a humiliating clue">📞 Bulldog</button>
+        <button type="button" id="btn-notebook" class="hud-btn">📓 Notes</button>
+        <button type="button" id="btn-map" class="hud-btn">🗺️ Map</button>
+        <button type="button" id="btn-cam-mode" class="hud-btn">🎥 Orbit (C)</button>
+        <button type="button" id="btn-save" class="hud-btn" title="Save Progress">💾</button>
+        <button type="button" id="btn-mute" class="hud-btn">🔊</button>
+      </nav>
+    </header>
+
+    <!-- Main 3D WebGL Viewport -->
+    <main id="stage-wrap">
+      <canvas id="viewport-3d" aria-label="Niles is Missing 3D World"></canvas>
+
+      <!-- Subtle Current Lead Strip + Camera Presets -->
+      <div id="bottom-strip">
+        <div class="lead-group">
+          <span id="hud-objective" class="lead-text">Lead: Inspect the Steinway Grand Piano</span>
+          <button type="button" id="selected-item-pill" class="selected-pill hidden"></button>
+        </div>
+        <div id="camera-presets" class="camera-presets" aria-label="Camera Angles"></div>
+      </div>
+
+      <!-- Hover Label -->
+      <div id="hover-tooltip" class="hover-tooltip hidden" role="status"></div>
+
+      <!-- GK3 Radial Context Verb Wheel -->
+      <div id="verb-wheel" class="verb-wheel hidden" role="menu" aria-label="Action Wheel"></div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+      <!-- Sierra Dialogue & Verbal Duel Box -->
+      <section id="dialogue-panel" class="dialogue-panel hidden" aria-live="polite"></section>
+
+      <!-- Inventory / Notebook / Travel Map Drawer -->
+      <section id="drawer-overlay" class="modal-backdrop hidden"></section>
+
+      <!-- KACL-780 SIDNEY Workstation -->
+      <section id="sidney-overlay" class="modal-backdrop hidden"></section>
+
+      <!-- Time-Block Interstitial Card -->
+      <section id="timeblock-card" class="modal-backdrop hidden"></section>
+
+      <!-- Title Screen -->
+      <section id="title-screen" class="modal-backdrop hidden"></section>
+
+      <!-- Ending Report Screen -->
+      <section id="ending-screen" class="modal-backdrop hidden"></section>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

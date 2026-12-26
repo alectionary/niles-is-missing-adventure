@@ -1,0 +1,26 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Le Cigare Volant & Niles's 74F Holding Cell — Robert Holmes Nocturne
+[SOUNDTRACK]
+Name = CELLAR
+WaitMinMs = 2600
+WaitMaxMs = 6400
+NoImmediateRepeat = true
+Volume = 0.74
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_cellar_arp.mp3
+Weight = 3
+FadeInMs = 450
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_cellar_cello.mp3
+Weight = 3
+FadeInMs = 500
+
+[NODE_3]
+Type = Play
+Clip = audio/phrases/phr_holmes_sigh.mp3
+Weight = 2
+FadeInMs = 550

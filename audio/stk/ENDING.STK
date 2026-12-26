@@ -1,0 +1,20 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Case Closed — Master Vintage / Surrender Triumph Finale
+[SOUNDTRACK]
+Name = ENDING
+WaitMinMs = 1500
+WaitMaxMs = 3600
+NoImmediateRepeat = false
+Volume = 0.78
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_ending_triumph.mp3
+Weight = 4
+FadeInMs = 300
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_cafe_swing_a.mp3
+Weight = 2
+FadeInMs = 300

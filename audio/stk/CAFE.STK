@@ -1,0 +1,26 @@
+; Gabriel Knight 3-style Dynamic Soundtrack Script (.STK)
+; Café Nervosa & Pike Place Market — Brisk Frasier Rainy Swing
+[SOUNDTRACK]
+Name = CAFE
+WaitMinMs = 1600
+WaitMaxMs = 4200
+NoImmediateRepeat = true
+Volume = 0.70
+
+[NODE_1]
+Type = Play
+Clip = audio/phrases/phr_cafe_swing_a.mp3
+Weight = 3
+FadeInMs = 250
+
+[NODE_2]
+Type = Play
+Clip = audio/phrases/phr_cafe_swing_b.mp3
+Weight = 3
+FadeInMs = 250
+
+[NODE_3]
+Type = Play
+Clip = audio/phrases/phr_frasier_walk.mp3
+Weight = 2
+FadeInMs = 200
