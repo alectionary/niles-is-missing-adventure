@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_PITCH, MIN_PITCH, applyGk3CameraDrag, clampCameraState } from "../src/camera_math.js";
+import { MAX_PITCH, MIN_PITCH, applyGk3CameraDrag, applyGk3PinchGlide, clampCameraState } from "../src/camera_math.js";
 
 describe("Authentic 1999 Gabriel Knight 3 Glide Camera", () => {
   const bounds = { minX: -5, maxX: 5, minZ: -4, maxZ: 4, maxY: 5 };
@@ -65,5 +65,19 @@ describe("Authentic 1999 Gabriel Knight 3 Glide Camera", () => {
     const cellCam = { x: 0, y: 2.0, z: -99, yaw: 0, pitch: 0 };
     clampCameraState(cellCam, cellBounds);
     assert.equal(cellCam.z, -3.5);
+  });
+
+  it("2-finger pinch glide moves forward on spread (+delta) and backward on pinch (-delta) within bounds", () => {
+    const cam = { x: 0, y: 2.2, z: 2.5, yaw: 0, pitch: -0.15 };
+    applyGk3PinchGlide(cam, 60, bounds);
+    assert.ok(cam.z < 2.5, "Spreading fingers apart should glide forward (-z)");
+
+    const zFwd = cam.z;
+    applyGk3PinchGlide(cam, -120, bounds);
+    assert.ok(cam.z > zFwd, "Pinching fingers together should glide backward (+z)");
+
+    // Extreme pinch stays strictly clamped inside room
+    applyGk3PinchGlide(cam, 9999, bounds);
+    assert.equal(cam.z, bounds.minZ);
   });
 });

@@ -50,3 +50,16 @@ export function applyGk3CameraDrag(cam, dx, dy, dragMode, bounds) {
 
   return clampCameraState(cam, bounds);
 }
+
+/**
+ * Applies a 2-finger pinch delta (positive = fingers spreading apart => glide forward)
+ * along the camera's horizontal forward direction.
+ */
+export function applyGk3PinchGlide(cam, pinchDeltaPx, bounds) {
+  const fwdX = -Math.sin(cam.yaw);
+  const fwdZ = -Math.cos(cam.yaw);
+  const glide = pinchDeltaPx * 0.016;
+  cam.x += fwdX * glide;
+  cam.z += fwdZ * glide;
+  return clampCameraState(cam, bounds);
+}

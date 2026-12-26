@@ -25,11 +25,15 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--walnut-dark);
   color: var(--parchment);
   font-family: var(--font-sans);
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .hidden {
@@ -41,6 +45,7 @@ html, body {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  height: 100dvh;
 }
 
 /* Top Sierra Walnut & Brass HUD Bar */
@@ -187,6 +192,7 @@ html, body {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  touch-action: none;
 }
 
 /* Bottom Lead & Camera Preset Strip */
@@ -1096,4 +1102,267 @@ html, body {
 .toast-item.show {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* ============================================================================
+   iPhone & Mobile Safari Responsive Overrides (Desktop >= 768px untouched)
+   ============================================================================ */
+@media (max-width: 767px) {
+  #hud-bar {
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+    gap: 5px 8px;
+  }
+
+  .hud-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .hud-protag {
+    display: none;
+  }
+
+  .hud-time {
+    min-width: 0;
+  }
+
+  .hud-time strong {
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-time span {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-pips {
+    display: none;
+  }
+
+  .hud-metrics {
+    padding: 2px 7px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .metric span {
+    font-size: 0.56rem;
+  }
+
+  .metric strong {
+    font-size: 0.76rem;
+  }
+
+  /* Single horizontally scrollable strip so tools never wrap into tall stacked rows */
+  .hud-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding-bottom: 1px;
+  }
+
+  .hud-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hud-btn {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  #bottom-strip {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .lead-group {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .lead-text {
+    font-size: 0.74rem;
+    padding: 4px 8px;
+    flex: 1 1 auto;
+  }
+
+  .camera-presets {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+  }
+
+  .camera-presets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .preset-btn {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  /* Thumb-friendly Radial Context Verb Wheel */
+  .wheel-btn {
+    left: -30px;
+    top: -26px;
+    width: 60px;
+    height: 52px;
+  }
+
+  .w-ico {
+    font-size: 1rem;
+  }
+
+  .w-lbl {
+    font-size: 0.62rem;
+  }
+
+  /* Dialogue Box docked cleanly above iPhone Home Indicator */
+  .dialogue-panel {
+    width: calc(100% - 16px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .dlg-box {
+    padding: 11px 12px;
+    gap: 10px;
+    max-height: 58dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dlg-portrait {
+    flex: 0 0 42px;
+    height: 42px;
+    font-size: 0.95rem;
+  }
+
+  .dlg-speaker {
+    font-size: 0.75rem;
+  }
+
+  .dlg-text {
+    font-size: 0.92rem;
+    line-height: 1.42;
+  }
+
+  .dlg-choice-btn {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 0.86rem;
+  }
+
+  /* Modals, Drawers & SIDNEY Mobile Sheets */
+  .modal-backdrop {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .drawer-panel,
+  .sidney-window {
+    max-height: 90dvh;
+    padding: 14px;
+  }
+
+  .sidney-window {
+    padding: 0;
+  }
+
+  .sidney-brand span {
+    display: none;
+  }
+
+  .sidney-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidney-tab {
+    flex: 0 0 auto;
+    min-width: auto;
+    white-space: nowrap;
+    padding: 10px 12px;
+  }
+
+  .sidney-body {
+    padding: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .audio-readouts {
+    grid-template-columns: 1fr;
+  }
+
+  .wave-pin {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .inv-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .title-card,
+  .tb-card,
+  .ending-card {
+    padding: 20px 18px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gold-btn,
+  .ghost-btn {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .toast-stack {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    align-items: flex-end;
+  }
+}
+
+/* iPhone Landscape (short viewport height) */
+@media (max-height: 460px) and (pointer: coarse) {
+  #hud-bar {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .title-card,
+  .tb-card,
+  .ending-card {
+    padding: 14px 18px;
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+
+  .dlg-box {
+    max-height: 62dvh;
+    overflow-y: auto;
+  }
 }

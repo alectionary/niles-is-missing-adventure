@@ -47,4 +47,16 @@ describe("Scene Hotspot, DOM & Static Asset Contracts", () => {
     const content = fs.readFileSync(threeMod, "utf8");
     assert.ok(content.includes('./three.core.min.js'), "Three module must import local ./three.core.min.js");
   });
+
+  it("preserves iPhone Safari viewport, touch-action, safe-area, and 4-walled room enclosure contracts", () => {
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    const css = fs.readFileSync(path.join(ROOT, "css/styles.css"), "utf8");
+    const scenesSrc = fs.readFileSync(path.join(ROOT, "src/scenes.js"), "utf8");
+
+    assert.ok(html.includes("viewport-fit=cover"), "index.html must include viewport-fit=cover for iPhone notch");
+    assert.ok(css.includes("touch-action: none"), "3D viewport must lock touch-action: none for iOS Safari");
+    assert.ok(css.includes("100dvh"), "Layout must use 100dvh for collapsing iOS Safari toolbar");
+    assert.ok(css.includes("safe-area-inset-bottom"), "Layout must respect iPhone Home Indicator safe-area-inset-bottom");
+    assert.ok(scenesSrc.includes("d / 2"), "Indoor rooms must include the +Z 4th wall enclosure");
+  });
 });

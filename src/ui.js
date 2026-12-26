@@ -210,9 +210,13 @@ export class UIController {
       verbs.push("use");
     }
 
-    const r = 74;
-    const cx = Math.max(r + 48, Math.min(window.innerWidth - r - 48, x));
-    const cy = Math.max(r + 86, Math.min(window.innerHeight - r - 76, y));
+    const compact = window.innerWidth < 540;
+    const r = compact ? 64 : 74;
+    const padX = compact ? 42 : 48;
+    const padTop = compact ? 114 : 86;
+    const padBot = compact ? 92 : 76;
+    const cx = Math.max(r + padX, Math.min(window.innerWidth - r - padX, x));
+    const cy = Math.max(r + padTop, Math.min(window.innerHeight - r - padBot, y));
 
     this.wheelEl.style.left = `${cx}px`;
     this.wheelEl.style.top = `${cy}px`;
@@ -533,10 +537,10 @@ export class UIController {
           <button type="button" class="${hasSave ? "ghost-btn" : "gold-btn"}" id="btn-new-game">Begin New 3-Day Case</button>
         </div>
         <div class="title-controls-mini">
-          <span><strong>Click</strong> objects for Verb Wheel</span>
-          <span><strong>Click floor</strong> to walk</span>
-          <span><strong>Left-Drag</strong> GK3 glide (turn &amp; forward/back)</span>
-          <span><strong>Right/Shift-Drag</strong> tilt pitch &amp; strafe</span>
+          <span><strong>Click / Tap</strong> objects for Verb Wheel</span>
+          <span><strong>Click / Tap floor</strong> to walk</span>
+          <span><strong>Drag</strong> GK3 glide (turn &amp; forward/back)</span>
+          <span><strong>Right-Drag / 2-Finger</strong> pitch &amp; strafe</span>
         </div>
       </div>
     `;

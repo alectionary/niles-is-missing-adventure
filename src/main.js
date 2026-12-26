@@ -40,13 +40,17 @@ class NilesAdventureGame {
       onCameraMode: (mode) => this.ui.setCameraModeLabel(mode),
     });
 
-    // Global audio unlock on first click/key
+    // Global audio unlock on first tap/click/key (includes touchstart/click for iOS Safari)
     const unlockOnce = () => {
       this.audio.unlock();
       window.removeEventListener("pointerdown", unlockOnce);
+      window.removeEventListener("touchstart", unlockOnce);
+      window.removeEventListener("click", unlockOnce);
       window.removeEventListener("keydown", unlockOnce);
     };
-    window.addEventListener("pointerdown", unlockOnce);
+    window.addEventListener("pointerdown", unlockOnce, { passive: true });
+    window.addEventListener("touchstart", unlockOnce, { passive: true });
+    window.addEventListener("click", unlockOnce);
     window.addEventListener("keydown", unlockOnce);
 
     // Expose debug handle for inspection & automated QA

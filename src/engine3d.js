@@ -1,7 +1,7 @@
 // Three.js WebGL 3D Engine with authentic Gabriel Knight 3 free-roam & follow camera,
 // click-to-walk navigation, Eddie companion AI, rain particles, and hotspot raycasting.
 import * as THREE from "../vendor/three.module.min.js";
-import { applyGk3CameraDrag, clampCameraState } from "./camera_math.js";
+import { applyGk3CameraDrag, applyGk3PinchGlide, clampCameraState } from "./camera_math.js";
 import { animateCharacter, createCharacter } from "./characters.js";
 
 export class Engine3D {
@@ -90,22 +90,64 @@ export class Engine3D {
       this.keys.delete(e.key.toLowerCase());
     });
 
+    this.activePointers = new Map();
+    this.pinchLastDist = null;
+    this.pinchLastCenter = null;
+
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     this.canvas.addEventListener("pointerdown", (e) => {
-      this.dragging = true;
-      this.dragButton = e.button;
-      this.dragMoved = false;
-      this.dragOrigin = { x: e.clientX, y: e.clientY };
-      this.lastMouse = { x: e.clientX, y: e.clientY };
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      if (this.activePointers.size === 1) {
+        this.dragging = true;
+        this.dragButton = e.button;
+        this.dragPointerType = e.pointerType;
+        this.dragMoved = false;
+        this.dragOrigin = { x: e.clientX, y: e.clientY };
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+        this.pinchLastDist = null;
+        this.pinchLastCenter = null;
+      } else if (this.activePointers.size === 2) {
+        // Two-finger gesture on iPhone: tilt pitch, strafe, and pinch-glide
+        this.dragMoved = true;
+        const [p1, p2] = [...this.activePointers.values()];
+        this.pinchLastDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        this.pinchLastCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      }
     });
     window.addEventListener("pointermove", (e) => {
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      }
+
+      if (this.activePointers.size >= 2) {
+        const [p1, p2] = [...this.activePointers.values()];
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const center = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        if (this.pinchLastDist !== null && this.pinchLastCenter) {
+          this.targetCamPos = null;
+          if (this.camMode === "follow") this.toggleCameraMode("free");
+          const cam = { x: this.camPos.x, y: this.camPos.y, z: this.camPos.z, yaw: this.camYaw, pitch: this.camPitch };
+          const cdx = center.x - this.pinchLastCenter.x;
+          const cdy = center.y - this.pinchLastCenter.y;
+          applyGk3CameraDrag(cam, cdx, cdy, "tilt_strafe", this.bounds);
+          applyGk3PinchGlide(cam, dist - this.pinchLastDist, this.bounds);
+          this.camPos.set(cam.x, cam.y, cam.z);
+          this.camYaw = cam.yaw;
+          this.camPitch = cam.pitch;
+        }
+        this.pinchLastDist = dist;
+        this.pinchLastCenter = center;
+        return;
+      }
+
       if (this.dragging) {
+        const deadzone = this.dragPointerType === "touch" ? 11 : 5;
         const totalDist = Math.abs(e.clientX - this.dragOrigin.x) + Math.abs(e.clientY - this.dragOrigin.y);
-        if (totalDist > 5) this.dragMoved = true;
+        if (totalDist > deadzone) this.dragMoved = true;
 
         const dx = e.clientX - this.lastMouse.x;
         const dy = e.clientY - this.lastMouse.y;
@@ -127,21 +169,34 @@ export class Engine3D {
           this.camYaw = cam.yaw;
           this.camPitch = cam.pitch;
         }
-      } else {
+      } else if (e.pointerType !== "touch") {
         this._updateHover(e.clientX, e.clientY);
       }
     });
-    window.addEventListener("pointerup", (e) => {
+    const endPointer = (e, cancelled) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) {
+        this.pinchLastDist = null;
+        this.pinchLastCenter = null;
+      }
       if (!this.dragging) return;
+      if (this.activePointers.size > 0) return;
       const wasDrag = this.dragMoved;
       const btn = this.dragButton;
+      const pType = this.dragPointerType;
       this.dragging = false;
-      if (wasDrag) return;
+      if (cancelled || wasDrag) return;
       if (e.target !== this.canvas) return;
-      if (btn === 0) {
+      if (btn === 0 || pType === "touch") {
+        // Ensure pointer NDC is fresh for touch taps (which may not fire pointermove!)
+        const rect = this.canvas.getBoundingClientRect();
+        this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         this._handleClick(e.clientX, e.clientY);
       }
-    });
+    };
+    window.addEventListener("pointerup", (e) => endPointer(e, false));
+    window.addEventListener("pointercancel", (e) => endPointer(e, true));
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       this.targetCamPos = null;
