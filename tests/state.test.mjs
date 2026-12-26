@@ -5,8 +5,12 @@ import {
   ITEMS,
   SAVE_KEY,
   TIME_BLOCKS,
+  buildSaveUrl,
   clearSavedState,
   createInitialState,
+  decodeStateFromToken,
+  encodeStateToToken,
+  extractSaveToken,
   formatDuration,
   getBlock,
   isBlockReadyToAdvance,
@@ -112,5 +116,61 @@ describe("Game State & Time Blocks", () => {
     assert.equal(formatDuration(-5000), "00:00");
     assert.equal(formatDuration(65000), "01:05");
     assert.equal(formatDuration(754000), "12:34");
+  });
+
+  it("round-trips full UTF-8 game state via bulletproof #save= deep-link URLs across formats", () => {
+    const st = createInitialState();
+    st.blockIndex = 6;
+    st.scene = "cellar";
+    st.score = 315;
+    st.palate = 93;
+    st.bottles = 14;
+    st.bulldogCalls = 2;
+    st.hasEddie = true;
+    st.witUpgraded = true;
+    st.wearingDisguise = true;
+    st.selectedItem = "market_bag";
+    st.inventory = ["gold_card", "piano_cork", "market_bag", "sommelier_disguise"];
+    st.flags = { b1_piano: true, b7_disguise: true, sidney_audio_done: true };
+    st.notes = ["Café Nervosa — 74°F Merlot & 'François from Queen Anne'!"];
+    st.unlockedScenes = ["apartment", "lobby", "cafe", "kacl", "pike", "dining", "cellar"];
+    st.sidneyUnlocked = true;
+    st.sidneyClues.threat_napkin = true;
+    st.elapsedMs = 423000;
+
+    const url = buildSaveUrl(st, "https://alectionary.github.io/niles-is-missing-adventure/?old=1#ignored");
+    assert.ok(url.startsWith("https://alectionary.github.io/niles-is-missing-adventure/#save="));
+
+    const token = encodeStateToToken(st);
+    assert.equal(extractSaveToken(url), token);
+    assert.equal(extractSaveToken(`#save=${token}`), token);
+    assert.equal(extractSaveToken(`?save=${token}`), token);
+    assert.equal(extractSaveToken(`save=${token}`), token);
+    assert.equal(extractSaveToken(token), token);
+
+    const decoded = decodeStateFromToken(url);
+    assert.ok(decoded);
+    assert.equal(decoded.blockIndex, 6);
+    assert.equal(decoded.scene, "cellar");
+    assert.equal(decoded.score, 315);
+    assert.equal(decoded.palate, 93);
+    assert.equal(decoded.bottles, 14);
+    assert.equal(decoded.bulldogCalls, 2);
+    assert.equal(decoded.hasEddie, true);
+    assert.equal(decoded.witUpgraded, true);
+    assert.equal(decoded.wearingDisguise, true);
+    assert.equal(decoded.selectedItem, "market_bag");
+    assert.deepEqual(decoded.inventory, st.inventory);
+    assert.deepEqual(decoded.flags, st.flags);
+    assert.deepEqual(decoded.notes, st.notes);
+    assert.equal(decoded.sidneyClues.threat_napkin, true);
+    assert.equal(decoded.elapsedMs, 423000);
+  });
+
+  it("rejects corrupted, empty, or wrong-version save URLs safely without throwing", () => {
+    assert.equal(decodeStateFromToken(""), null);
+    assert.equal(decodeStateFromToken("https://example.com/"), null);
+    assert.equal(decodeStateFromToken("#save=!!!not_base64!!!"), null);
+    assert.equal(decodeStateFromToken("#save=eyJ2Ijo5OSwiYiI6MH0"), null); // wrong version v=99
   });
 });

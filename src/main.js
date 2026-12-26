@@ -2,13 +2,17 @@
 import { AudioManager } from "./audio.js";
 import { triggerBulldogCall } from "./bulldog.js";
 import { Engine3D } from "./engine3d.js";
+import { ProloguePlayer } from "./prologue.js";
 import { buildScene } from "./scenes.js";
 import { SidneyUI } from "./sidney.js";
 import {
   DISGUISE_PARTS,
   TIME_BLOCKS,
+  buildSaveUrl,
   clearSavedState,
   createInitialState,
+  decodeStateFromToken,
+  encodeStateToToken,
   getBlock,
   loadSavedState,
   saveGameState,
@@ -24,6 +28,7 @@ class NilesAdventureGame {
 
     this.ui = new UIController(this);
     this.sidney = new SidneyUI(document.getElementById("sidney-overlay"), this);
+    this.prologue = new ProloguePlayer(document.getElementById("prologue-overlay"), this);
 
     this.engine = new Engine3D(this.canvas, {
       onHover: (hit, x, y) => this.ui.showHover(hit, x, y),
@@ -64,38 +69,79 @@ class NilesAdventureGame {
     this._mountScene("apartment");
     this.ui.updateHud();
 
-    const saved = loadSavedState();
-    this.ui.showTitleScreen(
-      !!saved,
-      () => this.startNewGame(),
-      () => this.continueGame(saved)
-    );
-
     const loop = () => {
       this.engine.update();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+
+    // Check for a bulletproof #save= / ?save= deep-link URL first!
+    const urlSaved = decodeStateFromToken(window.location.href);
+    if (urlSaved) {
+      this.continueGame(urlSaved, "📂 Restored Case File from Deep-Link URL!");
+      return;
+    }
+
+    const saved = loadSavedState();
+    this.ui.showTitleScreen(
+      !!saved,
+      () => this.startNewGame(true),
+      () => this.continueGame(saved),
+      () => this.watchPrologueFromTitle()
+    );
   }
 
-  startNewGame() {
+  watchPrologueFromTitle() {
+    const saved = loadSavedState();
+    this.prologue.play(() => {
+      this.ui.showTitleScreen(
+        !!saved,
+        () => this.startNewGame(false),
+        () => this.continueGame(saved),
+        () => this.watchPrologueFromTitle()
+      );
+    });
+  }
+
+  startNewGame(playPrologue = true) {
     clearSavedState();
+    try {
+      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch {
+      // ignore history errors in sandboxed iframes
+    }
     this.state = createInitialState();
     this.sidney.hwSelected.clear();
     this.sidney.audioFound.clear();
     this.sidney.mapPins.clear();
     this.audio.unlock();
-    this._enterCurrentBlock(true);
+    if (playPrologue) {
+      this.prologue.play(() => this._enterCurrentBlock(true));
+    } else {
+      this._enterCurrentBlock(true);
+    }
   }
 
-  continueGame(saved) {
+  continueGame(saved, customToast) {
     this.state = saved || createInitialState();
     this.audio.unlock();
     const block = getBlock(this.state);
     this._mountScene(this.state.scene || block.scene);
     this.audio.playTrack(block.music);
     this.ui.updateHud();
-    this.ui.toast(`Resumed ${block.dayLabel} · ${block.title}`);
+    this.saveNow(true);
+    this.ui.toast(customToast || `Resumed ${block.dayLabel} · ${block.title}`);
+  }
+
+  getSaveDeepLink() {
+    return buildSaveUrl(this.state, window.location.href);
+  }
+
+  loadFromSaveLink(rawInput) {
+    const decoded = decodeStateFromToken(rawInput);
+    if (!decoded) return false;
+    this.continueGame(decoded, "📂 Loaded Case File from Save Link!");
+    return true;
   }
 
   _mountScene(sceneId) {
@@ -287,8 +333,17 @@ class NilesAdventureGame {
     triggerBulldogCall(this);
   }
 
-  saveNow() {
+  saveNow(syncUrl = false) {
+    this.state.elapsedMs = Math.max(0, Date.now() - (this.state.startedAt || Date.now()));
     saveGameState(this.state);
+    if (syncUrl) {
+      try {
+        const token = encodeStateToToken(this.state);
+        window.history.replaceState(null, "", `#save=${token}`);
+      } catch {
+        // ignore if history API is restricted
+      }
+    }
   }
 }
 

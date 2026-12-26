@@ -346,3 +346,101 @@ export function formatDuration(ms) {
   const sec = totalSec % 60;
   return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
+
+// ============================================================================
+// Bulletproof Deep-Link URL Save Codec (#save=<base64url>)
+// ============================================================================
+function bytesToBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(str) {
+  const padLen = (4 - (str.length % 4)) % 4;
+  const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(padLen);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export function encodeStateToToken(state) {
+  const payload = {
+    v: 1,
+    b: state.blockIndex ?? 0,
+    sc: state.scene || "apartment",
+    s: state.score ?? 0,
+    p: state.palate ?? 100,
+    bt: state.bottles ?? 0,
+    bc: state.bulldogCalls ?? 0,
+    ed: state.hasEddie ? 1 : 0,
+    wu: state.witUpgraded ? 1 : 0,
+    wd: state.wearingDisguise ? 1 : 0,
+    sel: state.selectedItem || null,
+    inv: Array.isArray(state.inventory) ? state.inventory : ["gold_card"],
+    fl: state.flags || {},
+    nt: Array.isArray(state.notes) ? state.notes : [],
+    un: Array.isArray(state.unlockedScenes) ? state.unlockedScenes : ["apartment"],
+    su: state.sidneyUnlocked ? 1 : 0,
+    scl: state.sidneyClues || {},
+    el: state.elapsedMs || Math.max(0, Date.now() - (state.startedAt || Date.now())),
+    cp: state.completed ? 1 : 0,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  return bytesToBase64Url(bytes);
+}
+
+export function extractSaveToken(input) {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const hashMatch = trimmed.match(/[#?&]save=([A-Za-z0-9_-]+)/);
+  if (hashMatch) return hashMatch[1];
+  if (/^save=([A-Za-z0-9_-]+)$/.test(trimmed)) return trimmed.slice(5);
+  if (/^[A-Za-z0-9_-]{16,}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+export function decodeStateFromToken(tokenOrUrl) {
+  try {
+    const token = extractSaveToken(tokenOrUrl);
+    if (!token) return null;
+    const json = new TextDecoder().decode(base64UrlToBytes(token));
+    const d = JSON.parse(json);
+    if (!d || d.v !== 1 || typeof d.b !== "number") return null;
+
+    const base = createInitialState();
+    const blockIndex = Math.max(0, Math.min(TIME_BLOCKS.length - 1, Math.floor(d.b)));
+    return {
+      ...base,
+      blockIndex,
+      scene: typeof d.sc === "string" ? d.sc : TIME_BLOCKS[blockIndex].scene,
+      score: Math.max(0, Math.min(base.maxScore, Number(d.s) || 0)),
+      palate: Math.max(0, Math.min(100, typeof d.p === "number" ? d.p : 100)),
+      bottles: Math.max(0, Number(d.bt) || 0),
+      bulldogCalls: Math.max(0, Number(d.bc) || 0),
+      hasEddie: !!d.ed,
+      witUpgraded: !!d.wu,
+      wearingDisguise: !!d.wd,
+      selectedItem: typeof d.sel === "string" && ITEMS[d.sel] ? d.sel : null,
+      inventory: Array.isArray(d.inv) ? d.inv.filter((id) => !!ITEMS[id]) : base.inventory,
+      flags: d.fl && typeof d.fl === "object" ? { ...d.fl } : {},
+      notes: Array.isArray(d.nt) && d.nt.length ? d.nt.map(String) : base.notes,
+      unlockedScenes: Array.isArray(d.un) && d.un.length ? d.un.map(String) : base.unlockedScenes,
+      sidneyUnlocked: !!d.su,
+      sidneyClues: { ...base.sidneyClues, ...(d.scl && typeof d.scl === "object" ? d.scl : {}) },
+      elapsedMs: Math.max(0, Number(d.el) || 0),
+      startedAt: Date.now() - Math.max(0, Number(d.el) || 0),
+      completed: !!d.cp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildSaveUrl(state, currentHref = "") {
+  const token = encodeStateToToken(state);
+  const cleanBase = String(currentHref || "").split("#")[0].split("?")[0];
+  return `${cleanBase}#save=${token}`;
+}

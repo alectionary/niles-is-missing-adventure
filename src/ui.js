@@ -105,8 +105,8 @@ export class UIController {
       document.getElementById("btn-mute").textContent = muted ? "🔇" : "🔊";
     });
     document.getElementById("btn-save").addEventListener("click", () => {
-      this.game.saveNow();
-      this.toast("Progress saved to Seattle Case File.");
+      this.game.saveNow(true);
+      this.toggleDrawer("save");
     });
   }
 
@@ -347,6 +347,7 @@ export class UIController {
     if (kind === "inventory") this._renderInventory();
     else if (kind === "notebook") this._renderNotebook();
     else if (kind === "map") this._renderTravelMap();
+    else if (kind === "save") this._renderSaveDrawer();
   }
 
   closeDrawer() {
@@ -521,7 +522,101 @@ export class UIController {
     });
   }
 
-  showTitleScreen(hasSave, onNew, onContinue) {
+  _renderSaveDrawer() {
+    const st = this.game.state;
+    const block = getBlock(st);
+    const saveUrl = this.game.getSaveDeepLink();
+    const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+    this.drawerEl.innerHTML = `
+      <div class="drawer-panel">
+        <div class="drawer-head">
+          <h3>💾 Save &amp; Transfer Case File</h3>
+          <button type="button" class="drawer-close">✕</button>
+        </div>
+        <p class="drawer-sub">
+          Saved to this browser <strong>and synced to your page URL</strong> (${block.dayLabel} · ${block.title} · ${st.score} pts · ${st.bottles} bottles).
+          Bookmark, text, or AirDrop this deep-link to resume on any Mac, PC, or iPhone!
+        </p>
+
+        <div class="save-section">
+          <label for="save-url-box" class="save-label">Your Deep-Link Save URL</label>
+          <textarea id="save-url-box" class="save-textarea" rows="3" readonly>${saveUrl}</textarea>
+          <div class="save-btn-row">
+            <button type="button" class="gold-btn" id="btn-copy-save">📋 Copy Save Link</button>
+            ${canShare ? `<button type="button" class="ghost-btn" id="btn-share-save">📤 Share / AirDrop</button>` : ""}
+          </div>
+        </div>
+
+        <div class="save-section save-restore">
+          <label for="load-url-box" class="save-label">Restore From Another Device (Paste Save Link or Code)</label>
+          <textarea id="load-url-box" class="save-textarea" rows="2" placeholder="Paste any #save=... link or code here"></textarea>
+          <div class="save-btn-row">
+            <button type="button" class="ghost-btn" id="btn-load-save">📥 Load Case File ▸</button>
+            <button type="button" class="ghost-btn" id="btn-watch-prologue">🎬 Replay Opening Prologue</button>
+          </div>
+          <div id="load-save-err" class="save-err"></div>
+        </div>
+      </div>
+    `;
+
+    this.drawerEl.querySelector(".drawer-close").addEventListener("click", () => this.closeDrawer());
+    const urlBox = this.drawerEl.querySelector("#save-url-box");
+    urlBox.addEventListener("focus", () => urlBox.select());
+    urlBox.addEventListener("click", () => urlBox.select());
+
+    this.drawerEl.querySelector("#btn-copy-save").addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(saveUrl);
+        } else {
+          urlBox.select();
+          document.execCommand("copy");
+        }
+        this.game.audio.sfx("points");
+        this.toast("Deep-link save URL copied! Paste anywhere to resume.");
+      } catch {
+        urlBox.select();
+        this.toast("Select and copy the save URL above.");
+      }
+    });
+
+    const shareBtn = this.drawerEl.querySelector("#btn-share-save");
+    if (shareBtn) {
+      shareBtn.addEventListener("click", async () => {
+        try {
+          await navigator.share({
+            title: `Niles is Missing — ${block.title}`,
+            text: `Resume Niles is Missing (${block.dayLabel}, ${st.score} pts, ${st.bottles} bottles):`,
+            url: saveUrl,
+          });
+        } catch {
+          // user cancelled share sheet
+        }
+      });
+    }
+
+    this.drawerEl.querySelector("#btn-load-save").addEventListener("click", () => {
+      const raw = this.drawerEl.querySelector("#load-url-box").value;
+      const errEl = this.drawerEl.querySelector("#load-save-err");
+      if (this.game.loadFromSaveLink(raw)) {
+        this.closeDrawer();
+      } else {
+        this.game.audio.sfx("error");
+        errEl.textContent = "Could not decode that save link—make sure the full #save=... URL or code was pasted.";
+      }
+    });
+
+    this.drawerEl.querySelector("#btn-watch-prologue").addEventListener("click", () => {
+      this.closeDrawer();
+      this.game.prologue.play(() => {
+        const curBlock = getBlock(this.game.state);
+        this.game.audio.playTrack(curBlock.music);
+      });
+    });
+  }
+
+  showTitleScreen(hasSave, onNew, onContinue, onPrologue) {
     this.titleEl.innerHTML = `
       <div class="title-card">
         <p class="sierra-kicker">CRANE &amp; CRANE INTERACTIVE · SEATTLE 1999</p>
@@ -535,6 +630,7 @@ export class UIController {
         <div class="title-actions">
           ${hasSave ? `<button type="button" class="gold-btn" id="btn-continue-game">Continue Investigation ▸</button>` : ""}
           <button type="button" class="${hasSave ? "ghost-btn" : "gold-btn"}" id="btn-new-game">Begin New 3-Day Case</button>
+          <button type="button" class="ghost-btn" id="btn-title-prologue">🎬 Watch Prologue</button>
         </div>
         <div class="title-controls-mini">
           <span><strong>Click / Tap</strong> objects for Verb Wheel</span>
@@ -554,6 +650,13 @@ export class UIController {
       cont.addEventListener("click", () => {
         this.titleEl.classList.add("hidden");
         onContinue();
+      });
+    }
+    const proBtn = this.titleEl.querySelector("#btn-title-prologue");
+    if (proBtn && onPrologue) {
+      proBtn.addEventListener("click", () => {
+        this.titleEl.classList.add("hidden");
+        onPrologue();
       });
     }
   }
