@@ -1,4 +1,5 @@
 // All 10 low-poly 1999 Gabriel Knight 3-style 3D Seattle locations.
+// Every indoor scene is a fully enclosed 4-walled room; outdoor scenes sit inside full 360° Seattle environments.
 import * as THREE from "../vendor/three.module.min.js";
 import { createCharacter } from "./characters.js";
 import {
@@ -28,37 +29,61 @@ function addBox(parent, w, h, d, material, x, y, z, shadow = true) {
   return m;
 }
 
-function addWarmLight(parent, x, y, z, color = 0xffd296, intensity = 2.2, dist = 14) {
-  const l = new THREE.PointLight(color, intensity, dist, 1.5);
+function addWarmLight(parent, x, y, z, color = 0xffd296, intensity = 2.4, dist = 16) {
+  const l = new THREE.PointLight(color, intensity, dist, 1.4);
   l.position.set(x, y, z);
   l.castShadow = false;
   parent.add(l);
   return l;
 }
 
-function buildRoomShell(group, w, h, d, floorMat, wallMat, ceilColor = 0x261d17) {
+function buildRoomShell(group, w, h, d, floorMat, wallMat, ceilColor = 0x2a2019) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   group.add(floor);
 
-  const back = addBox(group, w, h, 0.25, wallMat, 0, h / 2, -d / 2, false);
-  const left = addBox(group, 0.25, h, d, wallMat, -w / 2, h / 2, 0, false);
-  const right = addBox(group, 0.25, h, d, wallMat, w / 2, h / 2, 0, false);
-  const ceil = addBox(group, w, 0.2, d, stdMat({ color: ceilColor }), 0, h, 0, false);
-  void back;
-  void left;
-  void right;
-  void ceil;
+  // Full 4-walled enclosure (back -Z, front +Z, left -X, right +X) + ceiling so no void is ever visible
+  addBox(group, w, h, 0.25, wallMat, 0, h / 2, -d / 2, false);
+  addBox(group, w, h, 0.25, wallMat, 0, h / 2, d / 2, false);
+  addBox(group, 0.25, h, d, wallMat, -w / 2, h / 2, 0, false);
+  addBox(group, 0.25, h, d, wallMat, w / 2, h / 2, 0, false);
+  addBox(group, w, 0.2, d, stdMat({ color: ceilColor }), 0, h, 0, false);
 
-  const amb = new THREE.AmbientLight(0xd9cdb8, 0.72);
-  const dir = new THREE.DirectionalLight(0xffe4bc, 0.85);
+  const amb = new THREE.AmbientLight(0xe4d7c2, 0.88);
+  const dir = new THREE.DirectionalLight(0xffe6c2, 0.92);
   dir.position.set(4, 8, 6);
   dir.castShadow = true;
   dir.shadow.mapSize.set(1024, 1024);
   group.add(amb, dir);
 
   return floor;
+}
+
+function addOutdoorPanorama(group, night = false, radius = 34) {
+  // 360° Seattle skyline cylinder + overcast rainy sky cap + deep Puget Sound water/city floor below
+  const skyRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 20, 32, 1, true),
+    new THREE.MeshBasicMaterial({ map: skylineTexture(night), side: THREE.BackSide })
+  );
+  skyRing.position.y = 4.2;
+  group.add(skyRing);
+
+  const skyCap = new THREE.Mesh(
+    new THREE.CircleGeometry(radius + 1, 32),
+    new THREE.MeshBasicMaterial({ color: night ? 0x0d1624 : 0x3b4d5e, side: THREE.DoubleSide })
+  );
+  skyCap.rotation.x = Math.PI / 2;
+  skyCap.position.y = 14.0;
+  group.add(skyCap);
+
+  const seaBelow = new THREE.Mesh(
+    new THREE.CircleGeometry(radius + 2, 32),
+    new THREE.MeshBasicMaterial({ color: night ? 0x0f1a28 : 0x243442 })
+  );
+  seaBelow.rotation.x = -Math.PI / 2;
+  seaBelow.position.y = -4.2;
+  group.add(seaBelow);
 }
 
 function makeWineBottle(color = 0x1e4024) {
@@ -114,8 +139,9 @@ function buildApartment(state) {
     stdMat({ map: woodTexture("#6a4428", "#472b16", 4, 3) }),
     stdMat({ map: plasterTexture("#cfc0a0", "#a69270", 3, 1) })
   );
-  addWarmLight(group, -2, 3.8, -1, 0xffd59c, 2.4, 13);
-  addWarmLight(group, 3, 3.6, 1.5, 0xffc682, 2.0, 11);
+  addWarmLight(group, -2, 3.8, -1, 0xffd59c, 2.6, 15);
+  addWarmLight(group, 3, 3.6, 1.5, 0xffc682, 2.2, 13);
+  addWarmLight(group, 0, 3.6, 3.4, 0xffd296, 1.6, 12);
 
   // Persian rug
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2), stdMat({ map: rugTexture() }));
@@ -136,6 +162,16 @@ function buildApartment(state) {
   addBox(winFrame, 0.1, 2.4, 0.18, stdMat({ color: 0x3b2416 }), 0, 0, 0.05, false);
   group.add(winFrame);
 
+  // Rear (+Z) wall art & kitchen archway so 360° panning feels completely inhabited
+  const rearArt = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 1.4, 0.08),
+    new THREE.MeshBasicMaterial({ map: signTexture("RAUSCHENBERG", "SEATTLE GALLERY", "#2a1e17", "#e6c77c") })
+  );
+  rearArt.position.set(-2.2, 2.3, 4.58);
+  rearArt.rotation.y = Math.PI;
+  group.add(rearArt);
+  addBox(group, 1.9, 2.7, 0.16, stdMat({ color: 0x362014 }), 2.8, 1.35, 4.58, false);
+
   // First-Editions Bookshelf
   const shelf = new THREE.Group();
   shelf.position.set(-5.3, 0, -2.0);
@@ -147,16 +183,12 @@ function buildApartment(state) {
   piano.position.set(-1.2, 0, -2.1);
   const ebony = stdMat({ color: 0x161414, roughness: 0.28, metalness: 0.18 });
   addBox(piano, 2.1, 0.34, 1.5, ebony, 0, 0.95, 0);
-  // Open lid propped up
   const lid = addBox(piano, 1.9, 0.08, 1.35, ebony, 0, 1.35, -0.15);
   lid.rotation.z = 0.32;
-  // Keys
   addBox(piano, 1.75, 0.09, 0.32, stdMat({ color: 0xf4efe4 }), 0, 0.86, 0.72);
-  // Legs
   for (const [lx, lz] of [[-0.85, -0.55], [0.85, -0.55], [0, 0.55]]) {
     addBox(piano, 0.12, 0.82, 0.12, ebony, lx, 0.41, lz);
   }
-  // Cork + Ransom Note resting inside strings
   const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.14, 8), stdMat({ color: 0xc2955e }));
   cork.position.set(0.25, 1.18, 0.05);
   cork.rotation.z = 0.5;
@@ -164,7 +196,7 @@ function buildApartment(state) {
   note.rotation.y = 0.25;
   group.add(piano);
 
-  // Frasier's famed tan sofa + coffee table
+  // Frasier's famed tan sofa
   const sofa = new THREE.Group();
   sofa.position.set(-1.4, 0, 2.1);
   const cream = stdMat({ color: 0xd9ccb2 });
@@ -192,7 +224,6 @@ function buildApartment(state) {
 
   const npcs = new Map([["martin", martin]]);
 
-  // Eddie sitting smugly near Martin's chair (until recruited!)
   const eddieObj = createCharacter("eddie");
   eddieObj.position.set(3.5, 0, 0.35);
   eddieObj.rotation.y = -1.2;
@@ -200,7 +231,6 @@ function buildApartment(state) {
   group.add(eddieObj);
   if (!state.hasEddie) npcs.set("eddie", eddieObj);
 
-  // Bolted Front Door
   const door = makeDoor(group, 5.75, -0.4, -Math.PI / 2, 0x522e19);
 
   const hotspots = [
@@ -218,13 +248,13 @@ function buildApartment(state) {
     npcs,
     spawn: [-3.0, 0, 1.4],
     spawnRot: 1.1,
-    bounds: { minX: -5.4, maxX: 5.4, minZ: -4.1, maxZ: 4.1, maxY: 4.2 },
-    bgColor: 0x18212b,
+    bounds: { minX: -5.2, maxX: 5.2, minZ: -3.9, maxZ: 3.9, maxY: 4.1 },
+    bgColor: 0x201a16,
     fogColor: 0x201a16,
-    fogDensity: 0.022,
-    defaultCam: { pos: [0.4, 3.1, 4.3], look: [0.2, 1.35, -1.2] },
+    fogDensity: 0.015,
+    defaultCam: { pos: [0.4, 2.8, 3.8], look: [0.2, 1.35, -1.2] },
     presets: [
-      { label: "Wide Living Room", pos: [0.4, 3.1, 4.3], look: [0.2, 1.35, -1.2] },
+      { label: "Wide Living Room", pos: [0.4, 2.8, 3.8], look: [0.2, 1.35, -1.2] },
       { label: "Piano & Skyline", pos: [0.8, 2.2, 0.5], look: [-1.4, 1.3, -2.5] },
       { label: "Martin & Door", pos: [-0.2, 2.4, 2.2], look: [3.6, 1.2, -0.5] },
     ],
@@ -242,8 +272,19 @@ function buildLobby(state) {
     stdMat({ map: plasterTexture("#cfc6b2", "#263631", 4, 1) }),
     0x1f2826
   );
-  addWarmLight(group, 0, 4.2, -1, 0xffe2ad, 2.8, 16);
-  addWarmLight(group, -4, 3.4, 1, 0xffcc88, 1.5, 10);
+  addWarmLight(group, 0, 4.2, -1, 0xffe2ad, 3.0, 18);
+  addWarmLight(group, -4, 3.6, 1.5, 0xffcc88, 1.8, 12);
+  addWarmLight(group, 3.5, 3.6, 2.5, 0xffd59c, 1.8, 12);
+
+  // Rear (+Z) Elliott Bay Towers glass front entrance looking out onto rainy Seattle
+  const frontGlass = new THREE.Group();
+  frontGlass.position.set(0, 2.1, 4.82);
+  addBox(frontGlass, 5.2, 3.0, 0.16, stdMat({ color: 0x9e7d32, metalness: 0.6 }), 0, 0, 0, false);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.6), new THREE.MeshBasicMaterial({ map: skylineTexture(false) }));
+  pane.rotation.y = Math.PI;
+  pane.position.z = -0.09;
+  frontGlass.add(pane);
+  group.add(frontGlass);
 
   // Brass Tenant Directory
   const dirBoard = new THREE.Group();
@@ -294,7 +335,6 @@ function buildLobby(state) {
   doorman.rotation.y = 0;
   group.add(doorman);
 
-  // Loading Dock Door + Wine Crates nearby
   const dockDoor = makeDoor(group, 6.2, 0.8, -Math.PI / 2, 0x3b434b);
   const crates = new THREE.Group();
   crates.position.set(5.2, 0, 2.4);
@@ -323,13 +363,13 @@ function buildLobby(state) {
     npcs,
     spawn: [-3.8, 0, 2.2],
     spawnRot: 1.0,
-    bounds: { minX: -5.9, maxX: 5.9, minZ: -4.4, maxZ: 4.4, maxY: 4.6 },
-    bgColor: 0x161f1e,
+    bounds: { minX: -5.6, maxX: 5.6, minZ: -4.1, maxZ: 4.1, maxY: 4.5 },
+    bgColor: 0x1b2422,
     fogColor: 0x1b2422,
-    fogDensity: 0.02,
-    defaultCam: { pos: [-0.4, 3.2, 4.6], look: [0.6, 1.4, -2.0] },
+    fogDensity: 0.014,
+    defaultCam: { pos: [-0.4, 2.9, 4.0], look: [0.6, 1.4, -2.0] },
     presets: [
-      { label: "Grand Lobby", pos: [-0.4, 3.2, 4.6], look: [0.6, 1.4, -2.0] },
+      { label: "Grand Lobby", pos: [-0.4, 2.9, 4.0], look: [0.6, 1.4, -2.0] },
       { label: "Directory & Elevator", pos: [-1.2, 2.2, -0.4], look: [-1.5, 1.5, -4.5] },
       { label: "Doorman & Dock", pos: [0.8, 2.5, 2.2], look: [4.2, 1.3, -0.6] },
     ],
@@ -343,11 +383,14 @@ function buildCafe(state) {
     12,
     4.4,
     9.5,
-    stdMat({ map: woodTexture("#5c3a22", "#382010", 4, 3) }),
-    stdMat({ map: brickTexture("#7a4534", "#3d2219", 4, 2) })
+    stdMat({ map: woodTexture("#664126", "#3d2312", 4, 3) }),
+    stdMat({ map: brickTexture("#7e4836", "#3d2219", 4, 2) }),
+    0x291c15
   );
-  addWarmLight(group, -2, 3.6, -1.5, 0xffcf88, 2.6, 13);
-  addWarmLight(group, 2.5, 3.4, 1.0, 0xffbe75, 2.0, 11);
+  // Warm inviting Seattle coffeehouse lighting (no indoor rain!)
+  addWarmLight(group, -2.2, 3.6, -1.5, 0xffd596, 3.0, 15);
+  addWarmLight(group, 2.4, 3.5, -1.2, 0xffca82, 2.8, 14);
+  addWarmLight(group, 0.0, 3.5, 2.8, 0xffc880, 2.2, 13);
 
   // Rainy Seattle "Gray Suit" Front Window
   const win = new THREE.Group();
@@ -358,18 +401,24 @@ function buildCafe(state) {
   win.add(pane);
   group.add(win);
 
+  // Rear (+Z) Café Nervosa cozy art wall & pastry case so 360° camera is rich
+  const cafeArt = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 1.2, 0.08),
+    new THREE.MeshBasicMaterial({ map: signTexture("ESPRESSO BAR", "SEATTLE · EST. 1993", "#1c2620", "#e6c77c") })
+  );
+  cafeArt.position.set(1.2, 2.3, 4.58);
+  cafeArt.rotation.y = Math.PI;
+  group.add(cafeArt);
+
   // Espresso Bar Counter + Barista + Spare Apron Hook
   const counter = new THREE.Group();
   counter.position.set(1.6, 0, -2.9);
-  addBox(counter, 4.4, 1.1, 1.0, stdMat({ map: woodTexture("#472916", "#291509") }), 0, 0.55, 0);
-  // Brass espresso machine
-  addBox(counter, 0.9, 0.65, 0.55, stdMat({ color: 0xc29b48, metalness: 0.7, roughness: 0.3 }), -1.1, 1.42, 0);
-  // Napkin stack
+  addBox(counter, 4.4, 1.1, 1.0, stdMat({ map: woodTexture("#4e2d18", "#2d180b") }), 0, 0.55, 0);
+  addBox(counter, 0.9, 0.65, 0.55, stdMat({ color: 0xc8a04c, metalness: 0.7, roughness: 0.3 }), -1.1, 1.42, 0);
   addBox(counter, 0.28, 0.08, 0.24, stdMat({ color: 0xf4ecd8 }), 0.7, 1.15, 0.25);
-  // Chalkboard menu behind
   const menu = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 1.2),
-    new THREE.MeshBasicMaterial({ map: signTexture("CAFÉ NERVOSA", "DOUBLE SHORT NONFAT LATTE", "#1b241f", "#e8d8b0") })
+    new THREE.PlaneGeometry(2.7, 1.2),
+    new THREE.MeshBasicMaterial({ map: signTexture("CAFÉ NERVOSA", "DOUBLE SHORT LATTE", "#1b241f", "#e8d8b0") })
   );
   menu.position.set(0, 2.6, -1.65);
   counter.add(menu);
@@ -379,7 +428,6 @@ function buildCafe(state) {
   barista.position.set(1.6, 0, -3.75);
   group.add(barista);
 
-  // Spare Apron hanging on wall hook
   const apronProp = new THREE.Group();
   apronProp.position.set(4.5, 1.35, -4.45);
   addBox(apronProp, 0.52, 0.85, 0.06, stdMat({ color: 0x223b2c }), 0, 0, 0);
@@ -401,15 +449,11 @@ function buildCafe(state) {
   roz.rotation.y = -1.1;
   group.add(roz);
 
-  // Corner Table (where Cork Crew left a hidden bottle!)
   const cornerTable = new THREE.Group();
   cornerTable.position.set(-3.4, 0, 1.4);
-  const cTop = top.clone();
-  const cLeg = leg.clone();
-  cornerTable.add(cTop, cLeg);
+  cornerTable.add(top.clone(), leg.clone());
   group.add(cornerTable);
 
-  // Street Exit Door
   const exitDoor = makeDoor(group, 5.75, 1.0, -Math.PI / 2, 0x3b2618);
 
   const npcs = new Map([["barista", barista], ["roz", roz]]);
@@ -429,14 +473,13 @@ function buildCafe(state) {
     npcs,
     spawn: [-1.4, 0, 2.5],
     spawnRot: 0.6,
-    bounds: { minX: -5.4, maxX: 5.4, minZ: -4.1, maxZ: 4.1, maxY: 4.1 },
-    bgColor: 0x1b1512,
+    bounds: { minX: -5.2, maxX: 5.2, minZ: -3.9, maxZ: 3.9, maxY: 3.95 },
+    bgColor: 0x241a14,
     fogColor: 0x241a14,
-    fogDensity: 0.025,
-    rain: "light",
-    defaultCam: { pos: [-0.8, 2.9, 4.3], look: [0.8, 1.3, -1.5] },
+    fogDensity: 0.014,
+    defaultCam: { pos: [-0.8, 2.7, 3.8], look: [0.8, 1.3, -1.5] },
     presets: [
-      { label: "Café Overview", pos: [-0.8, 2.9, 4.3], look: [0.8, 1.3, -1.5] },
+      { label: "Café Overview", pos: [-0.8, 2.7, 3.8], look: [0.8, 1.3, -1.5] },
       { label: "Espresso Bar", pos: [-0.4, 2.1, -0.3], look: [1.8, 1.4, -3.5] },
       { label: "Roz's Table", pos: [-0.5, 2.1, 3.2], look: [2.2, 1.2, 0.8] },
     ],
@@ -455,9 +498,8 @@ function buildNilesCell(state) {
     stdMat({ map: brickTexture("#4d2a24", "#1d1412", 4, 2) }),
     0x181210
   );
-  // Moody single cellar bulb
-  addWarmLight(group, 0, 3.5, 0.2, 0xffbe72, 2.8, 12);
-  addWarmLight(group, 2.5, 2.4, -2.2, 0xd46a4a, 1.1, 8);
+  addWarmLight(group, 0, 3.5, 0.6, 0xffbe72, 2.9, 13);
+  addWarmLight(group, 2.5, 2.6, -2.2, 0xe08256, 1.6, 10);
 
   // Iron Holding Cell Bars dividing z = -0.3
   const bars = new THREE.Group();
@@ -469,7 +511,6 @@ function buildNilesCell(state) {
   addBox(bars, 9.6, 0.1, 0.1, iron, 0, 2.8, -0.3);
   group.add(bars);
 
-  // Tasting Stool + Hospitality Merlot Glass inside cell (z > 0)
   const tastingTable = new THREE.Group();
   tastingTable.position.set(1.2, 0, 1.1);
   addBox(tastingTable, 0.9, 0.76, 0.65, stdMat({ map: woodTexture("#52311c", "#321c0d") }), 0, 0.38, 0);
@@ -479,7 +520,6 @@ function buildNilesCell(state) {
   stem.position.set(0, 0.82, 0);
   tastingTable.add(glass, stem);
   if (isNight2) {
-    // Extra tasting flight glasses & crumpled notes for Second Pour!
     for (const gx of [-0.25, 0.25]) {
       const g2 = glass.clone();
       g2.position.x = gx;
@@ -488,7 +528,6 @@ function buildNilesCell(state) {
   }
   group.add(tastingTable);
 
-  // Cellar Thermometer on side wall (reads a horrifying 74°F!)
   const thermo = new THREE.Group();
   thermo.position.set(-4.95, 1.8, 0.8);
   addBox(thermo, 0.12, 0.85, 0.36, stdMat({ color: 0xc29e52, metalness: 0.5 }), 0, 0, 0);
@@ -501,7 +540,6 @@ function buildNilesCell(state) {
   thermo.add(tFace);
   group.add(thermo);
 
-  // Outside the bars (z < -0.3): Ransom Wine Racks & Pacing Guard!
   const racks = new THREE.Group();
   racks.position.set(-2.4, 0, -3.6);
   addBox(racks, 3.2, 2.8, 0.7, stdMat({ map: wineRackTexture("RANSOM") }), 0, 1.4, 0);
@@ -527,18 +565,20 @@ function buildNilesCell(state) {
     npcs,
     spawn: [-1.2, 0, 2.2],
     spawnRot: 2.7,
-    bounds: { minX: -4.7, maxX: 4.7, minZ: 0.25, maxZ: 3.8, maxY: 3.9 },
-    bgColor: 0x110d0b,
+    bounds: {
+      minX: -4.4, maxX: 4.4, minZ: 0.25, maxZ: 3.5,
+      camMinX: -4.5, camMaxX: 4.5, camMinZ: -3.5, camMaxZ: 3.6, maxY: 3.8,
+    },
+    bgColor: 0x18110f,
     fogColor: 0x18110f,
-    fogDensity: 0.036,
-    defaultCam: { pos: [-1.6, 2.5, 3.8], look: [0.4, 1.35, -1.6] },
+    fogDensity: 0.025,
+    defaultCam: { pos: [-1.6, 2.4, 3.4], look: [0.4, 1.35, -1.6] },
     presets: [
-      { label: "Inside Holding Cell", pos: [-1.6, 2.5, 3.8], look: [0.4, 1.35, -1.6] },
+      { label: "Inside Holding Cell", pos: [-1.6, 2.4, 3.4], look: [0.4, 1.35, -1.6] },
       { label: "Peek Through Bars", pos: [0.4, 1.7, 0.3], look: [0.6, 1.3, -2.6] },
       { label: "Tasting Table Close-Up", pos: [2.6, 1.8, 2.6], look: [1.1, 0.9, 1.0] },
     ],
     onUpdate: (dt, t) => {
-      // Guard paces nervously (shakes faster on Night 2!)
       guard.position.x = 0.8 + Math.sin(t * (isNight2 ? 2.4 : 0.9)) * 0.9;
       guard.rotation.y = Math.cos(t * (isNight2 ? 2.4 : 0.9)) > 0 ? Math.PI / 2 : -Math.PI / 2;
       guard.userData.rig.walking = true;
@@ -558,10 +598,19 @@ function buildKacl(state) {
     stdMat({ map: plasterTexture("#444f5c", "#2a313a", 4, 1) }),
     0x1a1e24
   );
-  addWarmLight(group, -1.5, 3.6, -1.0, 0xffd5a2, 2.4, 13);
-  addWarmLight(group, 3.2, 3.4, -1.5, 0xff6252, 1.6, 9);
+  addWarmLight(group, -1.5, 3.6, -1.0, 0xffd5a2, 2.6, 15);
+  addWarmLight(group, 3.2, 3.4, -1.5, 0xff7060, 1.8, 10);
+  addWarmLight(group, 0, 3.6, 2.8, 0xd8e4f0, 1.5, 12);
 
-  // Glowing ON AIR Sign
+  // Rear (+Z) studio award plaque
+  const award = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 1.1, 0.08),
+    new THREE.MeshBasicMaterial({ map: signTexture("SEABEE AWARD", "BEST PSYCHIATRY SHOW", "#1e242c", "#e6c77c") })
+  );
+  award.position.set(0, 2.3, 4.58);
+  award.rotation.y = Math.PI;
+  group.add(award);
+
   const onAir = new THREE.Mesh(
     new THREE.BoxGeometry(2.1, 0.72, 0.2),
     new THREE.MeshBasicMaterial({ map: signTexture("ON AIR", "KACL 780 AM", "#8a161a", "#fff1d0") })
@@ -569,14 +618,11 @@ function buildKacl(state) {
   onAir.position.set(0.5, 3.4, -4.5);
   group.add(onAir);
 
-  // Broadcast Desk + Microphone + KACL-780 SIDNEY Terminal
   const desk = new THREE.Group();
   desk.position.set(-1.2, 0, -1.4);
   addBox(desk, 2.8, 0.85, 1.3, stdMat({ map: woodTexture("#4e3120", "#2f1b10") }), 0, 0.42, 0);
-  // Boom mic
   addBox(desk, 0.05, 0.55, 0.05, stdMat({ color: 0x1a1a1a }), 0.4, 1.1, 0.2);
   addBox(desk, 0.14, 0.2, 0.14, stdMat({ color: 0x333333 }), 0.4, 1.38, 0.2);
-  // Retro 1999 CRT SIDNEY Computer!
   const crt = new THREE.Group();
   crt.position.set(-0.75, 0.85, -0.1);
   addBox(crt, 0.65, 0.55, 0.55, stdMat({ color: 0xd4ccb8 }), 0, 0.28, 0);
@@ -589,7 +635,6 @@ function buildKacl(state) {
   desk.add(crt);
   group.add(desk);
 
-  // Studio Glass Divider + Roz in Producer Booth
   const glassWall = new THREE.Mesh(
     new THREE.BoxGeometry(0.1, 2.8, 5.2),
     new THREE.MeshStandardMaterial({ color: 0x9ec5d8, transparent: true, opacity: 0.24, roughness: 0.15 })
@@ -603,7 +648,6 @@ function buildKacl(state) {
   group.add(roz);
   addBox(group, 1.2, 0.9, 2.2, stdMat({ color: 0x26292e }), 2.5, 0.45, -1.5);
 
-  // Autographed Frasier Poster
   const poster = new THREE.Mesh(
     new THREE.BoxGeometry(1.1, 1.5, 0.08),
     new THREE.MeshBasicMaterial({ map: signTexture("DR. FRASIER", "I'M LISTENING", "#281c14", "#e6c77c") })
@@ -612,14 +656,12 @@ function buildKacl(state) {
   poster.rotation.y = Math.PI / 2;
   group.add(poster);
 
-  // Listener Mail / Copy Cart
   const cart = new THREE.Group();
   cart.position.set(-3.8, 0, -3.2);
   addBox(cart, 1.0, 0.85, 0.65, stdMat({ color: 0x626b73, metalness: 0.45 }), 0, 0.48, 0);
   addBox(cart, 0.45, 0.14, 0.35, stdMat({ color: 0xf5ebd2 }), 0, 0.96, 0);
   group.add(cart);
 
-  // Studio Exit Door
   const door = makeDoor(group, 5.75, 2.2, -Math.PI / 2, 0x38404a);
 
   const npcs = new Map([["roz", roz]]);
@@ -640,13 +682,13 @@ function buildKacl(state) {
     npcs,
     spawn: [-2.8, 0, 2.4],
     spawnRot: 0.7,
-    bounds: { minX: -5.4, maxX: 5.4, minZ: -4.1, maxZ: 4.1, maxY: 4.1 },
-    bgColor: 0x14181e,
+    bounds: { minX: -5.2, maxX: 5.2, minZ: -3.9, maxZ: 3.9, maxY: 4.0 },
+    bgColor: 0x191f28,
     fogColor: 0x191f28,
-    fogDensity: 0.02,
-    defaultCam: { pos: [-0.8, 3.0, 4.4], look: [0.3, 1.4, -1.8] },
+    fogDensity: 0.015,
+    defaultCam: { pos: [-0.8, 2.8, 3.8], look: [0.3, 1.4, -1.8] },
     presets: [
-      { label: "Studio Wide", pos: [-0.8, 3.0, 4.4], look: [0.3, 1.4, -1.8] },
+      { label: "Studio Wide", pos: [-0.8, 2.8, 3.8], look: [0.3, 1.4, -1.8] },
       { label: "Broadcast Desk", pos: [-2.6, 2.0, 1.2], look: [-0.8, 1.1, -1.5] },
       { label: "Roz's Booth", pos: [-0.2, 2.2, 1.6], look: [2.8, 1.3, -1.5] },
     ],
@@ -655,29 +697,32 @@ function buildKacl(state) {
 
 function buildPike(state) {
   const group = new THREE.Group();
+  // Full 360° Puget Sound & rainy Seattle panorama + wide wet cobblestone plaza (zero void!)
+  addOutdoorPanorama(group, false, 34);
+
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 10.5),
-    stdMat({ map: pavementTexture(5, 4) })
+    new THREE.PlaneGeometry(42, 42),
+    stdMat({ map: pavementTexture(14, 14) })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   group.add(floor);
 
-  const amb = new THREE.AmbientLight(0xc8d4e0, 0.75);
-  const dir = new THREE.DirectionalLight(0xffe0b0, 0.9);
+  const amb = new THREE.AmbientLight(0xd2dde8, 0.85);
+  const dir = new THREE.DirectionalLight(0xffe0b0, 0.95);
   dir.position.set(5, 9, 4);
   dir.castShadow = true;
   group.add(amb, dir);
-  addWarmLight(group, -2, 3.6, -1.5, 0xffc67c, 2.4, 14);
-  addWarmLight(group, 3, 3.6, -1.5, 0xffd592, 2.2, 14);
+  addWarmLight(group, -2, 3.6, -1.5, 0xffc67c, 2.6, 16);
+  addWarmLight(group, 3, 3.6, -1.5, 0xffd592, 2.4, 16);
 
-  // Puget Sound skyline backdrop behind market arcade
-  const backdrop = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 6.5),
-    new THREE.MeshBasicMaterial({ map: skylineTexture(false) })
-  );
-  backdrop.position.set(0, 3.2, -5.2);
-  group.add(backdrop);
+  // Market Arcade Roof Timber Canopy & Side Brick Storefronts
+  const roofMat = stdMat({ color: 0x2e211a });
+  addBox(group, 15, 0.25, 11, roofMat, 0, 4.9, -0.5, false);
+  // Left & rear historic brick storefronts framing Pike Place street
+  const brick = stdMat({ map: brickTexture("#69392c", "#2d1a14", 6, 2) });
+  addBox(group, 1.2, 5.2, 14, brick, -7.8, 2.6, 0, false);
+  addBox(group, 16, 4.8, 1.2, brick, 0, 2.4, 7.6, false);
 
   // Iconic Red "PUBLIC MARKET" Overhead Beam
   const signBeam = new THREE.Mesh(
@@ -687,9 +732,9 @@ function buildPike(state) {
   signBeam.position.set(0, 4.2, -4.4);
   group.add(signBeam);
 
-  // Arcade pillars
   for (const px of [-6.0, -2.0, 2.0, 6.0]) {
-    addBox(group, 0.35, 4.6, 0.35, stdMat({ color: 0x3b2a22 }), px, 2.3, -4.4);
+    addBox(group, 0.35, 4.8, 0.35, stdMat({ color: 0x3b2a22 }), px, 2.4, -4.4);
+    addBox(group, 0.35, 4.8, 0.35, stdMat({ color: 0x3b2a22 }), px, 2.4, 4.4);
   }
 
   // Fish Stall + Fishmonger + Flying Silver Salmon!
@@ -724,13 +769,11 @@ function buildPike(state) {
   brieStall.add(brieSign);
   group.add(brieStall);
 
-  // Daphne Moon shopping with intent!
   const daphne = createCharacter("daphne");
   daphne.position.set(3.4, 0, -0.8);
   daphne.rotation.y = -0.7;
   group.add(daphne);
 
-  // Arcade Exit Archway
   const arcadeExit = makeDoor(group, 6.4, 0.8, -Math.PI / 2, 0x3b281c);
 
   const npcs = new Map([["monger", monger], ["daphne", daphne]]);
@@ -749,19 +792,18 @@ function buildPike(state) {
     npcs,
     spawn: [-2.6, 0, 2.5],
     spawnRot: 0.7,
-    bounds: { minX: -6.2, maxX: 6.2, minZ: -4.2, maxZ: 4.4, maxY: 5.0 },
-    bgColor: 0x2b3844,
-    fogColor: 0x31404e,
-    fogDensity: 0.028,
+    bounds: { minX: -6.2, maxX: 6.2, minZ: -3.8, maxZ: 4.8, maxY: 4.4 },
+    bgColor: 0x344657,
+    fogColor: 0x344657,
+    fogDensity: 0.018,
     rain: "light",
-    defaultCam: { pos: [0.0, 3.2, 5.2], look: [0.2, 1.4, -2.0] },
+    defaultCam: { pos: [0.0, 2.9, 4.4], look: [0.2, 1.4, -2.0] },
     presets: [
-      { label: "Market Arcade", pos: [0.0, 3.2, 5.2], look: [0.2, 1.4, -2.0] },
+      { label: "Market Arcade", pos: [0.0, 2.9, 4.4], look: [0.2, 1.4, -2.0] },
       { label: "Fish & Brie Stalls", pos: [-1.4, 2.3, 1.5], look: [-1.6, 1.2, -2.4] },
       { label: "Daphne & Exit", pos: [1.0, 2.4, 2.8], look: [4.2, 1.3, -0.3] },
     ],
     onUpdate: (dt, t) => {
-      // Iconic flying Pike Place salmon arc!
       const arc = (t * 0.7) % 1;
       salmon.position.y = 1.25 + Math.sin(arc * Math.PI) * 0.95;
       salmon.position.x = -0.7 + arc * 1.4;
@@ -782,10 +824,13 @@ function buildDining(state) {
     stdMat({ map: plasterTexture("#4c1e24", "#2b1316", 3, 1) }),
     0x1c0f12
   );
-  addWarmLight(group, -2.2, 3.7, -1.0, 0xffd088, 2.4, 13);
-  addWarmLight(group, 2.6, 3.7, -1.0, 0xffbe75, 2.2, 13);
+  addWarmLight(group, -2.2, 3.7, -1.0, 0xffd088, 2.7, 15);
+  addWarmLight(group, 2.6, 3.7, -1.0, 0xffbe75, 2.5, 15);
+  addWarmLight(group, 0.0, 3.6, 3.0, 0xffca82, 2.0, 14);
 
-  // Framed "VIN" Fine Art Painting
+  // Rear (+Z) velvet foyer drapery
+  addBox(group, 2.6, 3.2, 0.2, stdMat({ color: 0x6b141e }), 0, 1.6, 4.82, false);
+
   const vin = new THREE.Mesh(
     new THREE.BoxGeometry(1.7, 2.1, 0.1),
     new THREE.MeshBasicMaterial({ map: signTexture("LE CIGARE", "VOLANT · VIN", "#221315", "#e8c672") })
@@ -793,7 +838,6 @@ function buildDining(state) {
   vin.position.set(-3.4, 2.4, -4.8);
   group.add(vin);
 
-  // Maître d' Podium + Maître d'
   const podium = new THREE.Group();
   podium.position.set(-2.5, 0, -1.4);
   addBox(podium, 0.8, 1.25, 0.6, stdMat({ map: woodTexture("#3b1e14", "#210f09") }), 0, 0.62, 0);
@@ -803,7 +847,6 @@ function buildDining(state) {
   maitre.position.set(-2.5, 0, -2.2);
   group.add(maitre);
 
-  // Wine List Lectern
   const lectern = new THREE.Group();
   lectern.position.set(1.2, 0, -2.2);
   addBox(lectern, 0.7, 1.18, 0.5, stdMat({ color: 0x3d2214 }), 0, 0.59, 0);
@@ -811,7 +854,6 @@ function buildDining(state) {
   book.rotation.x = 0.28;
   group.add(lectern);
 
-  // Candlelit White-Linen Tables
   for (const [tx, tz] of [[-3.8, 2.0], [1.8, 1.8]]) {
     const tbl = new THREE.Group();
     tbl.position.set(tx, 0, tz);
@@ -823,14 +865,12 @@ function buildDining(state) {
     group.add(tbl);
   }
 
-  // Backup Service Apron Rack (prevents any softlock on disguise craft!)
   const serviceApron = new THREE.Group();
   serviceApron.position.set(-5.6, 1.35, 0.4);
   addBox(serviceApron, 0.08, 0.9, 0.55, stdMat({ color: 0x20352a }), 0, 0, 0);
   serviceApron.visible = !state.inventory.includes("apron") && !state.flags.b7_disguise;
   group.add(serviceApron);
 
-  // Cellar Door
   const cellarDoor = makeDoor(group, 5.9, -0.8, -Math.PI / 2, 0x2b1710);
 
   const npcs = new Map([["maitre", maitre]]);
@@ -848,13 +888,13 @@ function buildDining(state) {
     npcs,
     spawn: [-0.2, 0, 3.0],
     spawnRot: Math.PI,
-    bounds: { minX: -5.6, maxX: 5.6, minZ: -4.4, maxZ: 4.4, maxY: 4.4 },
-    bgColor: 0x1a0c0f,
+    bounds: { minX: -5.4, maxX: 5.4, minZ: -4.1, maxZ: 4.1, maxY: 4.3 },
+    bgColor: 0x241115,
     fogColor: 0x241115,
-    fogDensity: 0.025,
-    defaultCam: { pos: [0.0, 3.1, 4.7], look: [0.0, 1.4, -2.0] },
+    fogDensity: 0.015,
+    defaultCam: { pos: [0.0, 2.9, 4.0], look: [0.0, 1.4, -2.0] },
     presets: [
-      { label: "Dining Room", pos: [0.0, 3.1, 4.7], look: [0.0, 1.4, -2.0] },
+      { label: "Dining Room", pos: [0.0, 2.9, 4.0], look: [0.0, 1.4, -2.0] },
       { label: "Maître d' Podium", pos: [0.4, 2.1, 1.1], look: [-2.5, 1.3, -2.0] },
       { label: "Wine List & Cellar", pos: [-0.6, 2.3, 1.4], look: [3.2, 1.3, -1.6] },
     ],
@@ -872,10 +912,17 @@ function buildCellar(state) {
     stdMat({ map: brickTexture("#3e221e", "#1a110f", 4, 2) }),
     0x140d0c
   );
-  addWarmLight(group, -2.5, 3.5, -1.0, 0xffbe74, 2.3, 12);
-  addWarmLight(group, 2.8, 3.5, -1.2, 0xffae62, 2.5, 12);
+  addWarmLight(group, -2.5, 3.5, -1.0, 0xffbe74, 2.6, 14);
+  addWarmLight(group, 2.8, 3.5, -1.2, 0xffae62, 2.8, 14);
+  addWarmLight(group, 0.0, 3.3, 2.8, 0xffb86a, 1.8, 12);
 
-  // Three Monumental Wine Racks: Shiraz, Corked, and the Swinging 1982 Bordeaux!
+  // Oak barrels along rear (+Z) wall
+  for (const bx of [-3.0, 0.0, 3.0]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.1, 10), stdMat({ map: woodTexture("#52311b", "#2f1b0d") }));
+    barrel.position.set(bx, 0.55, 4.15);
+    group.add(barrel);
+  }
+
   const rack1 = new THREE.Group();
   rack1.position.set(-3.8, 0, -4.1);
   addBox(rack1, 2.5, 3.2, 0.75, stdMat({ map: wineRackTexture("SHIRAZ") }), 0, 1.6, 0);
@@ -896,14 +943,12 @@ function buildCellar(state) {
   }
   group.add(rack82);
 
-  // Head Sommelier Boss (steps forward once 1982 opens, or visible lurking!)
   const headSom = createCharacter("head_sommelier");
   headSom.position.set(2.9, 0, -2.5);
   headSom.rotation.y = -0.4;
   headSom.visible = !!state.flags.b7_rack_open && !state.flags.b7_done;
   group.add(headSom);
 
-  // Stairs back to Dining Room
   const backDoor = makeDoor(group, -5.9, 1.4, Math.PI / 2, 0x3b2214);
 
   const npcs = new Map([["head_sommelier", headSom]]);
@@ -922,13 +967,13 @@ function buildCellar(state) {
     npcs,
     spawn: [-4.2, 0, 1.6],
     spawnRot: 1.2,
-    bounds: { minX: -5.6, maxX: 5.6, minZ: -3.5, maxZ: 4.1, maxY: 4.1 },
-    bgColor: 0x100a09,
+    bounds: { minX: -5.4, maxX: 5.4, minZ: -3.5, maxZ: 3.7, maxY: 4.0 },
+    bgColor: 0x170f0d,
     fogColor: 0x170f0d,
-    fogDensity: 0.032,
-    defaultCam: { pos: [-0.2, 2.9, 4.3], look: [0.3, 1.5, -3.5] },
+    fogDensity: 0.022,
+    defaultCam: { pos: [-0.2, 2.7, 3.6], look: [0.3, 1.5, -3.5] },
     presets: [
-      { label: "Cellar Vault", pos: [-0.2, 2.9, 4.3], look: [0.3, 1.5, -3.5] },
+      { label: "Cellar Vault", pos: [-0.2, 2.7, 3.6], look: [0.3, 1.5, -3.5] },
       { label: "The 1982 Rack", pos: [0.6, 2.0, 0.2], look: [3.1, 1.5, -4.0] },
       { label: "Shiraz & Corked", pos: [-1.4, 2.1, 0.4], look: [-2.4, 1.5, -4.0] },
     ],
@@ -937,7 +982,9 @@ function buildCellar(state) {
 
 function buildNeedle(state) {
   const group = new THREE.Group();
-  // Circular Space Needle Observation Deck!
+  // Full 360° night skyline + overcast sky cap + dark Puget Sound far below (zero void!)
+  addOutdoorPanorama(group, true, 34);
+
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(6.6, 6.6, 0.3, 28),
     stdMat({ map: pavementTexture(4, 4), color: 0x4b5560 })
@@ -946,7 +993,6 @@ function buildNeedle(state) {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Outer Glass & Steel Safety Rail
   const rail = new THREE.Mesh(
     new THREE.CylinderGeometry(6.45, 6.45, 1.25, 28, 1, true),
     new THREE.MeshStandardMaterial({ color: 0x8eb3cc, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
@@ -962,22 +1008,13 @@ function buildNeedle(state) {
   railTop.position.y = 1.28;
   group.add(railTop);
 
-  // Distant 360° Rainy Seattle Skyline Ring
-  const skyRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(30, 30, 16, 24, 1, true),
-    new THREE.MeshBasicMaterial({ map: skylineTexture(true), side: THREE.BackSide })
-  );
-  skyRing.position.y = 1.5;
-  group.add(skyRing);
-
-  const amb = new THREE.AmbientLight(0x9fb8d1, 0.85);
-  const dir = new THREE.DirectionalLight(0xd9e8ff, 0.9);
+  const amb = new THREE.AmbientLight(0x9fb8d1, 0.9);
+  const dir = new THREE.DirectionalLight(0xd9e8ff, 0.95);
   dir.position.set(6, 10, 5);
   dir.castShadow = true;
   group.add(amb, dir);
-  addWarmLight(group, 0, 3.6, 0, 0xffe2ad, 2.2, 16);
+  addWarmLight(group, 0, 3.6, 0, 0xffe2ad, 2.4, 18);
 
-  // Coin-Operated Observation Viewer pointing WSW toward Waterfront Cork Flag
   const viewer = new THREE.Group();
   viewer.position.set(-3.4, 0, -3.5);
   viewer.rotation.y = 0.55;
@@ -988,20 +1025,17 @@ function buildNeedle(state) {
   viewer.add(post, bino);
   group.add(viewer);
 
-  // Forgotten Cork Crew Cooler behind Viewer
   const cooler = new THREE.Group();
   cooler.position.set(-4.6, 0, -2.0);
   addBox(cooler, 0.75, 0.52, 0.48, stdMat({ color: 0x7d2028 }), 0, 0.26, 0);
   addBox(cooler, 0.78, 0.1, 0.52, stdMat({ color: 0xefe7d8 }), 0, 0.54, 0);
   group.add(cooler);
 
-  // Martin arrived early by cab!
   const martin = createCharacter("martin_standing");
   martin.position.set(1.8, 0, -3.0);
   martin.rotation.y = -0.4;
   group.add(martin);
 
-  // Central Space Needle Elevator Core
   const elevCore = new THREE.Group();
   elevCore.position.set(3.8, 0, 1.4);
   addBox(elevCore, 2.2, 3.6, 2.2, stdMat({ color: 0x2e3945, metalness: 0.45 }), 0, 1.8, 0);
@@ -1009,7 +1043,6 @@ function buildNeedle(state) {
   elDoor.rotation.y = Math.PI / 2;
   group.add(elevCore);
 
-  // Cork Captain lurking near the Elevator Deck!
   const captain = createCharacter("cork_captain");
   captain.position.set(1.4, 0, 1.8);
   captain.rotation.y = -1.2;
@@ -1032,15 +1065,15 @@ function buildNeedle(state) {
     npcs,
     spawn: [-1.2, 0, 2.6],
     spawnRot: 2.8,
-    bounds: { minX: -5.4, maxX: 5.4, minZ: -5.2, maxZ: 5.2, maxY: 5.5 },
+    bounds: { minX: -4.9, maxX: 4.9, minZ: -4.8, maxZ: 4.8, maxY: 5.2 },
     bgColor: 0x162230,
     fogColor: 0x1d2b3b,
-    fogDensity: 0.018,
+    fogDensity: 0.015,
     rain: "heavy",
     windStrength: 1.6,
-    defaultCam: { pos: [-1.4, 3.1, 5.4], look: [0.2, 1.4, -1.8] },
+    defaultCam: { pos: [-1.2, 2.8, 4.6], look: [0.2, 1.4, -1.8] },
     presets: [
-      { label: "Observation Deck", pos: [-1.4, 3.1, 5.4], look: [0.2, 1.4, -1.8] },
+      { label: "Observation Deck", pos: [-1.2, 2.8, 4.6], look: [0.2, 1.4, -1.8] },
       { label: "Viewer & Skyline", pos: [-0.8, 2.0, -0.8], look: [-3.6, 1.4, -3.6] },
       { label: "Martin & Elevator", pos: [-2.6, 2.5, 2.2], look: [2.4, 1.4, -0.5] },
     ],
@@ -1058,16 +1091,24 @@ function buildHideout(state) {
     stdMat({ map: brickTexture("#4a2520", "#1a100e", 5, 2) }),
     0x120b0a
   );
-  addWarmLight(group, -2.5, 3.8, -1.2, 0xffbe75, 2.4, 14);
-  addWarmLight(group, 3.5, 3.8, -1.5, 0xff5a52, 2.1, 13);
+  addWarmLight(group, -2.5, 3.8, -1.2, 0xffbe75, 2.7, 16);
+  addWarmLight(group, 3.5, 3.8, -1.5, 0xff6a5e, 2.3, 15);
+  addWarmLight(group, 0.0, 3.6, 3.2, 0xffc27a, 1.8, 14);
 
-  // Stacked Ransom Wine Cases
+  // Rear (+Z) warehouse loading shutter & Cork Crew banner
+  const banner = new THREE.Mesh(
+    new THREE.BoxGeometry(3.0, 1.2, 0.08),
+    new THREE.MeshBasicMaterial({ map: signTexture("PIER 54", "THE CORK CREW", "#2a1210", "#e6c36a") })
+  );
+  banner.position.set(0, 2.6, 5.05);
+  banner.rotation.y = Math.PI;
+  group.add(banner);
+
   const stash = new THREE.Group();
   stash.position.set(-4.8, 0, -3.5);
   addBox(stash, 2.2, 2.8, 0.85, stdMat({ map: wineRackTexture("8 CASES") }), 0, 1.4, 0);
   group.add(stash);
 
-  // Table with Flung Cell Key!
   const keyTable = new THREE.Group();
   keyTable.position.set(-2.6, 0, 0.6);
   addBox(keyTable, 1.2, 0.82, 0.75, stdMat({ map: woodTexture("#52311b", "#2f1b0d") }), 0, 0.41, 0);
@@ -1081,18 +1122,16 @@ function buildHideout(state) {
   keyTable.add(keyMesh);
   group.add(keyTable);
 
-  // Weeping Traumatized Cork Crew Thief
   const thief = createCharacter("thug");
   thief.position.set(-2.6, 0, -1.8);
   thief.rotation.y = 0.2;
   group.add(thief);
 
-  // Iron Holding Cell + Niles swirling Merlot!
   const cellGroup = new THREE.Group();
   cellGroup.position.set(0.8, 0, -2.4);
   const iron = stdMat({ color: 0x26292e, metalness: 0.7 });
   for (let bx = -1.2; bx <= 1.2; bx += 0.4) {
-    if (state.flags.b10_niles && Math.abs(bx) < 0.5) continue; // Unlocked cell door open!
+    if (state.flags.b10_niles && Math.abs(bx) < 0.5) continue;
     addBox(cellGroup, 0.06, 3.2, 0.06, iron, bx, 1.6, 1.1);
   }
   addBox(cellGroup, 2.6, 0.1, 0.1, iron, 0, 3.2, 1.1);
@@ -1103,11 +1142,8 @@ function buildHideout(state) {
   niles.rotation.y = 0;
   group.add(niles);
 
-  // Velvet-Curtained Back Room + THE BROKER!
-  const curtainL = addBox(group, 0.65, 3.6, 0.25, stdMat({ color: 0x6b121e }), 4.6, 1.8, -1.2);
-  const curtainR = addBox(group, 0.65, 3.6, 0.25, stdMat({ color: 0x6b121e }), 4.6, 1.8, 1.6);
-  void curtainL;
-  void curtainR;
+  addBox(group, 0.65, 3.6, 0.25, stdMat({ color: 0x6b121e }), 4.6, 1.8, -1.2);
+  addBox(group, 0.65, 3.6, 0.25, stdMat({ color: 0x6b121e }), 4.6, 1.8, 1.6);
 
   const broker = createCharacter("broker");
   broker.position.set(5.3, 0, 0.2);
@@ -1130,13 +1166,13 @@ function buildHideout(state) {
     npcs,
     spawn: [-4.5, 0, 2.8],
     spawnRot: 1.0,
-    bounds: { minX: -6.0, maxX: 5.8, minZ: -4.4, maxZ: 4.5, maxY: 4.6 },
-    bgColor: 0x110908,
+    bounds: { minX: -5.8, maxX: 5.8, minZ: -4.3, maxZ: 4.3, maxY: 4.4 },
+    bgColor: 0x190d0b,
     fogColor: 0x190d0b,
-    fogDensity: 0.028,
-    defaultCam: { pos: [-1.0, 3.2, 5.1], look: [0.6, 1.4, -1.6] },
+    fogDensity: 0.018,
+    defaultCam: { pos: [-1.0, 2.9, 4.2], look: [0.6, 1.4, -1.6] },
     presets: [
-      { label: "Hideout Wide", pos: [-1.0, 3.2, 5.1], look: [0.6, 1.4, -1.6] },
+      { label: "Hideout Wide", pos: [-1.0, 2.9, 4.2], look: [0.6, 1.4, -1.6] },
       { label: "Niles's Cell", pos: [-0.8, 2.1, 1.6], look: [0.8, 1.4, -2.2] },
       { label: "The Broker's Alcove", pos: [1.5, 2.2, 2.2], look: [5.2, 1.4, 0.2] },
     ],

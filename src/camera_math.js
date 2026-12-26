@@ -6,10 +6,16 @@ export const MIN_PITCH = -0.75;
 export const MAX_PITCH = 0.45;
 
 export function clampCameraState(cam, bounds) {
-  const b = bounds || { minX: -6, maxX: 6, minZ: -5, maxZ: 5, maxY: 6.5 };
-  cam.x = Math.max(b.minX - 2.2, Math.min(b.maxX + 2.2, cam.x));
-  cam.z = Math.max(b.minZ - 2.2, Math.min(b.maxZ + 3.2, cam.z));
-  cam.y = Math.max(0.75, Math.min(b.maxY || 6.5, cam.y));
+  const b = bounds || { minX: -5.2, maxX: 5.2, minZ: -4.0, maxZ: 4.0, maxY: 4.2 };
+  const minX = b.camMinX ?? b.minX;
+  const maxX = b.camMaxX ?? b.maxX;
+  const minZ = b.camMinZ ?? b.minZ;
+  const maxZ = b.camMaxZ ?? b.maxZ;
+  const maxY = b.camMaxY ?? ((b.maxY || 4.4) - 0.35);
+
+  cam.x = Math.max(minX, Math.min(maxX, cam.x));
+  cam.z = Math.max(minZ, Math.min(maxZ, cam.z));
+  cam.y = Math.max(0.85, Math.min(maxY, cam.y));
   cam.pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, cam.pitch));
   return cam;
 }

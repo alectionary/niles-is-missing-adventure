@@ -46,18 +46,24 @@ describe("Authentic 1999 Gabriel Knight 3 Glide Camera", () => {
     assert.equal(cam.yaw, 0, "Tilt/strafe mode should not rotate yaw");
   });
 
-  it("clamps camera position and pitch cleanly within room bounds", () => {
+  it("clamps camera position and pitch strictly inside room bounds (never clipping into void)", () => {
     const cam = { x: 999, y: -10, z: -999, yaw: 0, pitch: 5 };
     clampCameraState(cam, bounds);
-    assert.equal(cam.x, bounds.maxX + 2.2);
-    assert.equal(cam.z, bounds.minZ - 2.2);
-    assert.equal(cam.y, 0.75);
+    assert.equal(cam.x, bounds.maxX);
+    assert.equal(cam.z, bounds.minZ);
+    assert.equal(cam.y, 0.85);
     assert.equal(cam.pitch, MAX_PITCH);
 
     cam.pitch = -5;
     cam.y = 999;
     clampCameraState(cam, bounds);
     assert.equal(cam.pitch, MIN_PITCH);
-    assert.equal(cam.y, bounds.maxY);
+    assert.equal(cam.y, bounds.maxY - 0.35);
+
+    // Custom camBounds override (used in Niles's Holding Cell to peek through bars while staying inside brick walls)
+    const cellBounds = { minX: -4.4, maxX: 4.4, minZ: 0.25, maxZ: 3.5, camMinZ: -3.5, camMaxZ: 3.6, maxY: 3.8 };
+    const cellCam = { x: 0, y: 2.0, z: -99, yaw: 0, pitch: 0 };
+    clampCameraState(cellCam, cellBounds);
+    assert.equal(cellCam.z, -3.5);
   });
 });
