@@ -2,7 +2,7 @@
 // Parses INI-format .STK soundtrack scripts and dynamically sequences studio-mastered
 // 192kbps CD-quality MP3 musical phrases with randomized organic pauses & event stingers.
 
-const STK_PATHS = {
+export const STK_PATHS = {
   title: "audio/stk/TITLE.STK",
   explore: "audio/stk/EXPLORE.STK",
   cafe: "audio/stk/CAFE.STK",
@@ -11,12 +11,12 @@ const STK_PATHS = {
   ending: "audio/stk/ENDING.STK",
 };
 
-const STINGER_PATHS = {
+export const STINGER_PATHS = {
   timeblock: "audio/phrases/sting_timeblock.mp3",
   clue: "audio/phrases/sting_clue.mp3",
 };
 
-function parseStkIni(text) {
+export function parseStkIni(text) {
   const cfg = {
     name: "UNKNOWN",
     waitMinMs: 2000,
