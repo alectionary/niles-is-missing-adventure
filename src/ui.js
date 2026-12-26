@@ -535,8 +535,8 @@ export class UIController {
         <div class="title-controls-mini">
           <span><strong>Click</strong> objects for Verb Wheel</span>
           <span><strong>Click floor</strong> to walk</span>
-          <span><strong>WASD / Right-Drag</strong> free GK3 camera</span>
-          <span><strong>C</strong> toggle Free/Orbit cam</span>
+          <span><strong>Left-Drag</strong> GK3 glide (turn &amp; forward/back)</span>
+          <span><strong>Right/Shift-Drag</strong> tilt pitch &amp; strafe</span>
         </div>
       </div>
     `;

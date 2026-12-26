@@ -1,6 +1,7 @@
 // Three.js WebGL 3D Engine with authentic Gabriel Knight 3 free-roam & follow camera,
 // click-to-walk navigation, Eddie companion AI, rain particles, and hotspot raycasting.
 import * as THREE from "../vendor/three.module.min.js";
+import { applyGk3CameraDrag, clampCameraState } from "./camera_math.js";
 import { animateCharacter, createCharacter } from "./characters.js";
 
 export class Engine3D {
@@ -94,6 +95,7 @@ export class Engine3D {
       this.dragging = true;
       this.dragButton = e.button;
       this.dragMoved = false;
+      this.dragOrigin = { x: e.clientX, y: e.clientY };
       this.lastMouse = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener("pointermove", (e) => {
@@ -102,17 +104,28 @@ export class Engine3D {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       if (this.dragging) {
+        const totalDist = Math.abs(e.clientX - this.dragOrigin.x) + Math.abs(e.clientY - this.dragOrigin.y);
+        if (totalDist > 5) this.dragMoved = true;
+
         const dx = e.clientX - this.lastMouse.x;
         const dy = e.clientY - this.lastMouse.y;
-        if (Math.abs(dx) + Math.abs(dy) > 4) this.dragMoved = true;
-        if (this.dragMoved && (this.dragButton === 2 || e.shiftKey || this.camMode === "free" || this.dragButton === 0)) {
-          // Right-drag or drag-orbit smoothly pans camera like GK3
-          if (this.dragButton === 2 || e.shiftKey || Math.abs(dx) + Math.abs(dy) > 8) {
-            this.targetCamPos = null;
-            this.camYaw -= dx * 0.0052;
-            this.camPitch = Math.max(-0.75, Math.min(0.45, this.camPitch - dy * 0.0042));
-            this.lastMouse = { x: e.clientX, y: e.clientY };
-          }
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+
+        if (this.dragMoved && (dx !== 0 || dy !== 0)) {
+          this.targetCamPos = null;
+          if (this.camMode === "follow") this.toggleCameraMode("free");
+          const dragMode = this.dragButton === 2 || e.shiftKey ? "tilt_strafe" : "glide";
+          const cam = {
+            x: this.camPos.x,
+            y: this.camPos.y,
+            z: this.camPos.z,
+            yaw: this.camYaw,
+            pitch: this.camPitch,
+          };
+          applyGk3CameraDrag(cam, dx, dy, dragMode, this.bounds);
+          this.camPos.set(cam.x, cam.y, cam.z);
+          this.camYaw = cam.yaw;
+          this.camPitch = cam.pitch;
         }
       } else {
         this._updateHover(e.clientX, e.clientY);
@@ -318,9 +331,10 @@ export class Engine3D {
   }
 
   _clampCamera() {
-    this.camPos.x = Math.max(this.bounds.minX - 2.2, Math.min(this.bounds.maxX + 2.2, this.camPos.x));
-    this.camPos.z = Math.max(this.bounds.minZ - 2.2, Math.min(this.bounds.maxZ + 3.2, this.camPos.z));
-    this.camPos.y = Math.max(0.75, Math.min(this.bounds.maxY || 6.5, this.camPos.y));
+    const cam = { x: this.camPos.x, y: this.camPos.y, z: this.camPos.z, yaw: this.camYaw, pitch: this.camPitch };
+    clampCameraState(cam, this.bounds);
+    this.camPos.set(cam.x, cam.y, cam.z);
+    this.camPitch = cam.pitch;
   }
 
   update() {

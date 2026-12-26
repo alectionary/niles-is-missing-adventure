@@ -1,0 +1,63 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { MAX_PITCH, MIN_PITCH, applyGk3CameraDrag, clampCameraState } from "../src/camera_math.js";
+
+describe("Authentic 1999 Gabriel Knight 3 Glide Camera", () => {
+  const bounds = { minX: -5, maxX: 5, minZ: -4, maxZ: 4, maxY: 5 };
+
+  it("left-drag glide turns right on +dx, turns left on -dx, and glides forward on -dy / backward on +dy", () => {
+    const cam = { x: 0, y: 2.5, z: 3, yaw: 0, pitch: -0.2 };
+    // Push mouse UP (dy = -50) while facing -Z (yaw = 0) => glides forward (z decreases)
+    applyGk3CameraDrag(cam, 0, -50, "glide", bounds);
+    assert.ok(cam.z < 3, `Expected forward glide (-z), got z=${cam.z}`);
+    assert.equal(cam.pitch, -0.2, "Glide vertical drag should move forward/back, not tilt pitch");
+
+    // Pull mouse DOWN (dy = +100) => glides backward (z increases)
+    const prevZ = cam.z;
+    applyGk3CameraDrag(cam, 0, 100, "glide", bounds);
+    assert.ok(cam.z > prevZ, `Expected backward glide (+z), got z=${cam.z}`);
+
+    // Move mouse RIGHT (dx = +100) => turns right (yaw decreases in right-handed Three.js)
+    const prevYaw = cam.yaw;
+    applyGk3CameraDrag(cam, 100, 0, "glide", bounds);
+    assert.ok(cam.yaw < prevYaw, `Expected right turn (-yaw), got yaw=${cam.yaw}`);
+
+    // Move mouse LEFT (dx = -200) => turns left (yaw increases)
+    const yawAfterRight = cam.yaw;
+    applyGk3CameraDrag(cam, -200, 0, "glide", bounds);
+    assert.ok(cam.yaw > yawAfterRight, `Expected left turn (+yaw), got yaw=${cam.yaw}`);
+  });
+
+  it("right-drag / shift-drag tilts pitch up on -dy, down on +dy, and strafes horizontally on dx", () => {
+    const cam = { x: 0, y: 2.5, z: 2, yaw: 0, pitch: -0.2 };
+
+    // Push mouse UP (dy = -40) => look UP (pitch increases)
+    applyGk3CameraDrag(cam, 0, -40, "tilt_strafe", bounds);
+    assert.ok(cam.pitch > -0.2, `Expected pitch up, got ${cam.pitch}`);
+
+    // Pull mouse DOWN (dy = +80) => look DOWN (pitch decreases)
+    const pUp = cam.pitch;
+    applyGk3CameraDrag(cam, 0, 80, "tilt_strafe", bounds);
+    assert.ok(cam.pitch < pUp, `Expected pitch down, got ${cam.pitch}`);
+
+    // Move mouse RIGHT (dx = +50) while yaw=0 => strafe right (+x)
+    applyGk3CameraDrag(cam, 50, 0, "tilt_strafe", bounds);
+    assert.ok(cam.x > 0, `Expected strafe right (+x), got x=${cam.x}`);
+    assert.equal(cam.yaw, 0, "Tilt/strafe mode should not rotate yaw");
+  });
+
+  it("clamps camera position and pitch cleanly within room bounds", () => {
+    const cam = { x: 999, y: -10, z: -999, yaw: 0, pitch: 5 };
+    clampCameraState(cam, bounds);
+    assert.equal(cam.x, bounds.maxX + 2.2);
+    assert.equal(cam.z, bounds.minZ - 2.2);
+    assert.equal(cam.y, 0.75);
+    assert.equal(cam.pitch, MAX_PITCH);
+
+    cam.pitch = -5;
+    cam.y = 999;
+    clampCameraState(cam, bounds);
+    assert.equal(cam.pitch, MIN_PITCH);
+    assert.equal(cam.y, bounds.maxY);
+  });
+});

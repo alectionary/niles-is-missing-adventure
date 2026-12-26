@@ -23,8 +23,10 @@ Open `http://localhost:8080`. ES modules require HTTP.
 | --- | --- |
 | **Left-click 3D object / NPC** | Open the radial **Context Verb Wheel** (Look, Talk, Take/Use, Use Item, Sniff/Taste, Bon Mot, Send Eddie) |
 | **Left-click floor** | Walk Frasier (or Niles) to that spot |
-| **WASD / Arrow keys / Q & E / R & F** | Glide & orbit the detached **GK3 Free Camera** anywhere in the room |
-| **Right-click drag / Scroll wheel** | Orbit camera & zoom |
+| **Left-click drag** | **GK3 Glide Camera** — move left/right to turn, push up/down to glide forward/backward |
+| **Right-click drag / Shift + drag** | Tilt camera pitch up/down and strafe left/right |
+| **WASD / Arrow keys / Q & E / R & F** | Keyboard glide, turn, and elevation |
+| **Scroll wheel** | Glide forward/backward |
 | **C** | Toggle Free Camera vs. Orbit Camera |
 | **Space / Enter / Click** | Advance dialogue |
 | **Esc** | Close Verb Wheel, Drawer, or SIDNEY Terminal |
