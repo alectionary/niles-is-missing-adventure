@@ -46,6 +46,9 @@ export class Engine3D {
     this.rainSystem = null;
     this.windStrength = 0;
     this.customUpdater = null;
+    this.cutsceneMode = false;
+    this.cutsceneActors = [];
+    this.cutsceneUpdater = null;
 
     // Navigation
     this.walkTarget = null;
@@ -79,6 +82,7 @@ export class Engine3D {
   _bindEvents() {
     window.addEventListener("resize", () => this.resize());
     window.addEventListener("keydown", (e) => {
+      if (this.cutsceneMode) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
       const k = e.key.toLowerCase();
       this.keys.add(k);
@@ -96,6 +100,7 @@ export class Engine3D {
 
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     this.canvas.addEventListener("pointerdown", (e) => {
+      if (this.cutsceneMode) return;
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       if (this.activePointers.size === 1) {
         this.dragging = true;
@@ -115,6 +120,7 @@ export class Engine3D {
       }
     });
     window.addEventListener("pointermove", (e) => {
+      if (this.cutsceneMode) return;
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -198,6 +204,7 @@ export class Engine3D {
     window.addEventListener("pointerup", (e) => endPointer(e, false));
     window.addEventListener("pointercancel", (e) => endPointer(e, true));
     this.canvas.addEventListener("wheel", (e) => {
+      if (this.cutsceneMode) return;
       e.preventDefault();
       this.targetCamPos = null;
       const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.camPitch, this.camYaw, 0, "YXZ"));
@@ -232,6 +239,64 @@ export class Engine3D {
     this.camYaw = Math.atan2(-dir.x, -dir.z);
     this.camPitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
     this.targetCamPos = null;
+  }
+
+  setCutsceneMode(active, onUpdate = null) {
+    this.cutsceneMode = !!active;
+    this.cutsceneUpdater = active ? onUpdate : null;
+    if (active) {
+      this.dragging = false;
+      this.activePointers?.clear();
+      this.keys.clear();
+      this.walkTarget = null;
+      this.walkMarker.visible = false;
+      this.hovered = null;
+      this.canvas.style.cursor = "default";
+    } else {
+      this.cutsceneActors = [];
+      if (this.camera.fov !== 48) {
+        this.camera.fov = 48;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.rotation.z = 0;
+    }
+  }
+
+  setCameraLookAt(pos, lookAt, fov = 48) {
+    this.camera.position.set(pos[0], pos[1], pos[2]);
+    this.camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  loadCutsceneSet(built) {
+    if (this.sceneGroup) {
+      this.scene.remove(this.sceneGroup);
+    }
+    this.sceneGroup = built.group;
+    this.scene.add(this.sceneGroup);
+
+    this.scene.background = new THREE.Color(built.bgColor ?? 0x0c121a);
+    this.scene.fog = new THREE.FogExp2(built.fogColor ?? 0x0c121a, built.fogDensity ?? 0.022);
+    this.windStrength = built.windStrength || 0;
+    this.cutsceneActors = built.actors || [];
+    this.protagonist = null;
+    this.eddie = null;
+    this.hotspots = [];
+    this.npcs = new Map();
+    this.floorMesh = null;
+    this.customUpdater = null;
+    this.walkMarker.visible = false;
+
+    if (this.rainSystem) {
+      this.scene.remove(this.rainSystem);
+      this.rainSystem = null;
+    }
+    if (built.rain) {
+      this._createRain(built.rain === "heavy" ? 900 : 380);
+    }
   }
 
   loadBuiltScene(built, protagonistKind, hasEddie, wearingDisguise) {
@@ -392,9 +457,35 @@ export class Engine3D {
     this.camPitch = cam.pitch;
   }
 
+  _updateRain(dt) {
+    if (!this.rainSystem) return;
+    const attr = this.rainSystem.geometry.getAttribute("position");
+    const arr = attr.array;
+    const wind = this.windStrength * (Math.sin(this.elapsed * 0.8) > 0.35 ? 1 : 0.2);
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i] += wind * dt * 5.5;
+      arr[i + 1] -= dt * 11.5;
+      if (arr[i + 1] < 0) {
+        arr[i + 1] = 13 + Math.random() * 2;
+        arr[i] = (Math.random() - 0.5) * 28;
+      }
+    }
+    attr.needsUpdate = true;
+  }
+
   update() {
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsed += dt;
+
+    if (this.cutsceneMode) {
+      this.cutsceneUpdater?.(dt, this.elapsed);
+      for (const actor of this.cutsceneActors) {
+        animateCharacter(actor, dt, this.elapsed);
+      }
+      this._updateRain(dt);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
 
     // 1. Camera controls (GK3 Free-Roam WASD / Arrows + Q/E orbit)
     const moveSpeed = 4.6 * dt;
@@ -512,20 +603,7 @@ export class Engine3D {
     }
 
     // 4. Rain animation
-    if (this.rainSystem) {
-      const attr = this.rainSystem.geometry.getAttribute("position");
-      const arr = attr.array;
-      const wind = this.windStrength * (Math.sin(this.elapsed * 0.8) > 0.35 ? 1 : 0.2);
-      for (let i = 0; i < arr.length; i += 3) {
-        arr[i] += wind * dt * 5.5;
-        arr[i + 1] -= dt * 11.5;
-        if (arr[i + 1] < 0) {
-          arr[i + 1] = 13 + Math.random() * 2;
-          arr[i] = (Math.random() - 0.5) * 28;
-        }
-      }
-      attr.needsUpdate = true;
-    }
+    this._updateRain(dt);
 
     if (this.walkMarker.visible) {
       const s = 1 + Math.sin(this.elapsed * 7) * 0.12;

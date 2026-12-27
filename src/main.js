@@ -94,12 +94,35 @@ class NilesAdventureGame {
   watchPrologueFromTitle() {
     const saved = loadSavedState();
     this.prologue.play(() => {
+      this._mountScene("apartment");
       this.ui.showTitleScreen(
         !!saved,
         () => this.startNewGame(false),
         () => this.continueGame(saved),
         () => this.watchPrologueFromTitle()
       );
+    });
+  }
+
+  replayPrologueInGame() {
+    const camPos = this.engine.camPos.clone();
+    const camYaw = this.engine.camYaw;
+    const camPitch = this.engine.camPitch;
+    const protPos = this.engine.protagonist ? this.engine.protagonist.position.clone() : null;
+    const protRot = this.engine.protagonist ? this.engine.protagonist.rotation.y : null;
+
+    this.prologue.play(() => {
+      const curBlock = getBlock(this.state);
+      this._mountScene(this.state.scene || curBlock.scene);
+      this.engine.camPos.copy(camPos);
+      this.engine.camYaw = camYaw;
+      this.engine.camPitch = camPitch;
+      this.engine.targetCamPos = null;
+      if (protPos && this.engine.protagonist) {
+        this.engine.protagonist.position.copy(protPos);
+        this.engine.protagonist.rotation.y = protRot;
+      }
+      this.audio.playTrack(curBlock.music);
     });
   }
 

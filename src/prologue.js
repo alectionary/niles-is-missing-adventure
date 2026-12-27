@@ -1,257 +1,549 @@
-// Skippable 1999 Gabriel Knight 3-Style Opening Cinematic ("The Abduction of the Fancy One")
-// Renders 6 atmospheric storyboard frames with Ken Burns motion, rain, subtitles, and synced SFX.
+// Skippable 1999 Gabriel Knight 3-Style Real-Time 3D Machinima Opening Cinematic
+// ("The Abduction of the Fancy One")
+// Drives Engine3D directly across 6 choreographed 3D WebGL shots with animated
+// low-poly characters, sweeping 3D camera cuts, dynamic lightning, 3D rain,
+// widescreen cinema letterbox bars, two-beat subtitles, and synced .STK audio/SFX.
+import * as THREE from "../vendor/three.module.min.js";
+import { createCharacter } from "./characters.js";
+import { buildScene } from "./scenes.js";
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function smoothstep(t) {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+function lerpVec3(a, b, t) {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+
+function dimSceneLights(group, factor = 0.45) {
+  group.traverse((obj) => {
+    if (obj.isLight) obj.intensity *= factor;
+  });
+}
+
+function makeUmbrellaProp() {
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 0.92, 6),
+    new THREE.MeshStandardMaterial({ color: 0xd4ae5a, metalness: 0.55, roughness: 0.35 })
+  );
+  handle.position.y = 0.46;
+  const canopy = new THREE.Mesh(
+    new THREE.ConeGeometry(0.56, 0.28, 10),
+    new THREE.MeshStandardMaterial({ color: 0x6c1824, roughness: 0.72, flatShading: true })
+  );
+  canopy.position.y = 0.92;
+  g.add(handle, canopy);
+  return g;
+}
+
+function makeWineGlassProp() {
+  const g = new THREE.Group();
+  const bowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.032, 0.12, 8),
+    new THREE.MeshStandardMaterial({ color: 0x70101e, roughness: 0.2 })
+  );
+  bowl.position.y = 0.16;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.042, 0.12, 8),
+    new THREE.MeshStandardMaterial({ color: 0xdce4ea, roughness: 0.2 })
+  );
+  stem.position.y = 0.06;
+  g.add(bowl, stem);
+  return g;
+}
+
+function makeSpareKeyProp() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xf2cd63,
+    metalness: 0.85,
+    roughness: 0.22,
+    emissive: 0x4a3408,
+    emissiveIntensity: 0.45,
+  });
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.024, 6, 12), gold);
+  bow.rotation.x = Math.PI / 2;
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.036), gold);
+  blade.position.x = 0.14;
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.055), gold);
+  tooth.position.set(0.2, 0, 0.03);
+  g.add(bow, blade, tooth);
+  return g;
+}
 
 export const PROLOGUE_SCENES = [
   {
     id: "seattle_storm",
-    kicker: "MONDAY NIGHT · 11:42 PM",
+    sceneId: "needle",
+    kicker: "MONDAY NIGHT · 11:42 PM · ELLIOTT BAY",
     title: "Rain Over Elliott Bay",
-    caption: "Seattle. Rain sheets down across Elliott Bay like an uninvited houseguest, washing the neon glare off the cobblestones outside Le Cigare Volant.",
+    caption:
+      "Seattle. Rain sheets down across Elliott Bay as an unlikely conspiracy descends on the city's finest palates.",
     sfx: "chime",
-    durationMs: 6200,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg ken-burns-a" aria-hidden="true">
-        <defs>
-          <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#09101a"/>
-            <stop offset="65%" stop-color="#1b2c3d"/>
-            <stop offset="100%" stop-color="#101822"/>
-          </linearGradient>
-        </defs>
-        <rect width="800" height="400" fill="url(#sky1)"/>
-        <!-- Distant lightning glow -->
-        <ellipse cx="210" cy="80" rx="180" ry="70" fill="rgba(160, 198, 232, 0.14)"/>
-        <!-- Space Needle silhouette -->
-        <g fill="#0c131c">
-          <rect x="206" y="75" width="8" height="245"/>
-          <polygon points="172,115 248,115 234,132 186,132"/>
-          <polygon points="184,104 236,104 242,115 178,115"/>
-          <rect x="208" y="42" width="4" height="62"/>
-          <!-- Skyline towers -->
-          <rect x="30" y="210" width="70" height="190"/>
-          <rect x="112" y="185" width="54" height="215"/>
-          <rect x="275" y="160" width="82" height="240"/>
-          <rect x="372" y="135" width="74" height="265"/>
-          <rect x="460" y="180" width="90" height="220"/>
-          <rect x="568" y="150" width="76" height="250"/>
-          <rect x="658" y="195" width="110" height="205"/>
-        </g>
-        <!-- Warm glowing apartment windows -->
-        <g fill="#e6c36a" opacity="0.72">
-          <rect x="292" y="182" width="8" height="10"/><rect x="312" y="182" width="8" height="10"/>
-          <rect x="332" y="208" width="8" height="10"/><rect x="392" y="158" width="9" height="12"/>
-          <rect x="415" y="158" width="9" height="12"/><rect x="392" y="188" width="9" height="12"/>
-          <rect x="588" y="176" width="8" height="11"/><rect x="610" y="196" width="8" height="11"/>
-          <rect x="684" y="220" width="10" height="12"/><rect x="708" y="220" width="10" height="12"/>
-        </g>
-        <!-- Rain streaks -->
-        <g stroke="#b8d4ec" stroke-opacity="0.3" stroke-width="1.3">
-          <line x1="80" y1="20" x2="40" y2="140"/><line x1="190" y1="10" x2="150" y2="130"/>
-          <line x1="340" y1="40" x2="300" y2="180"/><line x1="510" y1="15" x2="470" y2="155"/>
-          <line x1="660" y1="30" x2="620" y2="170"/><line x1="740" y1="80" x2="700" y2="210"/>
-          <line x1="140" y1="190" x2="100" y2="330"/><line x1="430" y1="210" x2="390" y2="350"/>
-          <line x1="610" y1="220" x2="570" y2="360"/>
-        </g>
-      </svg>
-    `,
+    durationMs: 5600,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
+      const built = buildScene("needle", dummy);
+      for (const npc of built.npcs.values()) npc.visible = false;
+      dimSceneLights(built.group, 0.58);
+
+      const lightning = new THREE.DirectionalLight(0xcbe4ff, 0);
+      lightning.position.set(-8, 12, -6);
+      built.group.add(lightning);
+
+      const thugA = createCharacter("thug");
+      const thugB = createCharacter("thug");
+      thugA.position.set(-3.4, 0, -2.0);
+      thugB.position.set(-4.0, 0, -1.1);
+      thugA.userData.rig.walking = true;
+      thugB.userData.rig.walking = true;
+      built.group.add(thugA, thugB);
+
+      return {
+        group: built.group,
+        bgColor: 0x0b1420,
+        fogColor: 0x101c2b,
+        fogDensity: 0.018,
+        rain: "heavy",
+        windStrength: 1.8,
+        actors: [thugA, thugB],
+        update(p, engine) {
+          const e = smoothstep(p);
+          const pos = lerpVec3([-4.4, 3.85, 4.9], [0.8, 2.25, 3.4], e);
+          const look = lerpVec3([-1.2, 1.35, -2.2], [1.2, 1.35, 0.4], e);
+          engine.setCameraLookAt(pos, look, lerp(54, 44, e));
+
+          // Thugs hurry across the windswept deck toward the elevator
+          thugA.position.set(lerp(-3.4, 1.9, e), 0, lerp(-2.0, 1.0, e));
+          thugB.position.set(lerp(-4.0, 1.1, e), 0, lerp(-1.1, 1.8, e));
+          thugA.rotation.y = Math.atan2(5.3, 3.0);
+          thugB.rotation.y = Math.atan2(5.1, 2.9);
+
+          // Dramatic double lightning flash
+          const flash1 = p > 0.18 && p < 0.25 ? Math.sin(((p - 0.18) / 0.07) * Math.PI) * 3.8 : 0;
+          const flash2 = p > 0.66 && p < 0.75 ? Math.sin(((p - 0.66) / 0.09) * Math.PI) * 3.2 : 0;
+          lightning.intensity = flash1 + flash2;
+        },
+      };
+    },
   },
   {
     id: "abduction",
+    sceneId: "pike",
     kicker: "MONDAY NIGHT · 11:47 PM · ALLEY OUTSIDE LE CIGARE VOLANT",
     title: "The Abduction of 'The Fancy One'",
-    caption: "Three shadowy figures in unmistakably absurd cork hats emerge from the fog—cornering Dr. Niles Crane before he can even finish criticizing the valet's umbrella technique.",
-    sfx: "cork",
-    durationMs: 6800,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg ken-burns-b" aria-hidden="true">
-        <defs>
-          <radialGradient id="lamp" cx="50%" cy="22%" r="60%">
-            <stop offset="0%" stop-color="#ffd992" stop-opacity="0.45"/>
-            <stop offset="55%" stop-color="#301e17" stop-opacity="0.4"/>
-            <stop offset="100%" stop-color="#0d0a0a" stop-opacity="1"/>
-          </radialGradient>
-        </defs>
-        <rect width="800" height="400" fill="#130e0d"/>
-        <rect width="800" height="400" fill="url(#lamp)"/>
-        <!-- Wet alley cobblestones -->
-        <rect x="0" y="295" width="800" height="105" fill="#1a1d22"/>
-        <!-- Streetlamp glow -->
-        <rect x="394" y="40" width="12" height="260" fill="#22252a"/>
-        <circle cx="400" cy="48" r="18" fill="#ffe19e"/>
-        <!-- Niles silhouette center with umbrella -->
-        <g transform="translate(380, 175)">
-          <rect x="-18" y="40" width="36" height="62" rx="4" fill="#3a4554"/>
-          <rect x="-13" y="102" width="11" height="42" fill="#222832"/>
-          <rect x="2" y="102" width="11" height="42" fill="#222832"/>
-          <circle cx="0" cy="24" r="15" fill="#ecc7a8"/>
-          <path d="M-15,18 Q0,4 15,18 Z" fill="#c29e5a"/>
-          <!-- Dropping umbrella -->
-          <path d="M18,55 Q52,32 76,62 Z" fill="#6b1824"/>
-          <line x1="46" y1="48" x2="22" y2="96" stroke="#d4ae5a" stroke-width="3"/>
-        </g>
-        <!-- Two Cork Crew silhouettes closing in with giant cork hats! -->
-        <g transform="translate(185, 165)" fill="#0e0a0b">
-          <rect x="-26" y="45" width="52" height="108" rx="6"/>
-          <circle cx="0" cy="28" r="18"/>
-          <!-- Giant cork hat -->
-          <polygon points="-16,12 16,12 20,-30 -20,-30" fill="#a87c49"/>
-          <rect x="-17" y="4" width="34" height="8" fill="#6c1824"/>
-        </g>
-        <g transform="translate(605, 165)" fill="#0e0a0b">
-          <rect x="-26" y="45" width="52" height="108" rx="6"/>
-          <circle cx="0" cy="28" r="18"/>
-          <polygon points="-16,12 16,12 20,-30 -20,-30" fill="#a87c49"/>
-          <rect x="-17" y="4" width="34" height="8" fill="#6c1824"/>
-        </g>
-      </svg>
-    `,
+    caption:
+      'NILES: "Excuse me—are those novelty cork hats? I really must insist you step away from my Burberry—"',
+    captionLateAt: 0.48,
+    captionLate:
+      'HEAD SOMMELIER: "Eight cases of Grand Cru, Dr. Crane—or \'The Fancy One\' stays on ice!"',
+    sfx: null,
+    midSfxAt: 0.48,
+    midSfx: "cork",
+    durationMs: 7400,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
+      const built = buildScene("pike", dummy);
+      for (const npc of built.npcs.values()) npc.visible = false;
+      dimSceneLights(built.group, 0.36);
+
+      // Moody midnight streetlamp pool over the wet cobblestones
+      const lamp = new THREE.PointLight(0xffcf82, 3.2, 14, 1.3);
+      lamp.position.set(0.2, 3.8, 0.8);
+      built.group.add(lamp);
+
+      const niles = createCharacter("niles");
+      const thugL = createCharacter("thug");
+      const thugR = createCharacter("thug");
+      const boss = createCharacter("head_sommelier");
+      const umbrella = makeUmbrellaProp();
+
+      niles.position.set(-2.6, 0, 1.2);
+      thugL.position.set(-4.2, 0, -1.6);
+      thugR.position.set(4.1, 0, -1.2);
+      boss.position.set(0.2, 0, -2.5);
+      umbrella.position.set(-2.25, 0.95, 1.2);
+
+      built.group.add(niles, thugL, thugR, boss, umbrella);
+
+      return {
+        group: built.group,
+        bgColor: 0x0d1420,
+        fogColor: 0x0f1826,
+        fogDensity: 0.026,
+        rain: "heavy",
+        windStrength: 1.0,
+        actors: [niles, thugL, thugR, boss],
+        update(p, engine) {
+          if (p < 0.42) {
+            const k = smoothstep(p / 0.42);
+            niles.position.set(lerp(-2.6, 0.15, k), 0, lerp(1.2, 0.95, k));
+            niles.rotation.y = Math.PI / 2 - 0.1;
+            niles.userData.rig.walking = true;
+            niles.userData.rig.talking = false;
+
+            umbrella.position.set(niles.position.x + 0.34, 1.04, niles.position.z + 0.22);
+            umbrella.rotation.set(0.06, 0, -0.18);
+
+            thugL.position.set(lerp(-4.0, -1.35, k), 0, lerp(-1.5, 0.75, k));
+            thugL.rotation.y = Math.atan2(1.4, 0.2);
+            thugL.userData.rig.walking = true;
+
+            thugR.position.set(lerp(4.0, 1.45, k), 0, lerp(-1.2, 0.75, k));
+            thugR.rotation.y = Math.atan2(-1.4, 0.2);
+            thugR.userData.rig.walking = true;
+
+            boss.position.set(0.15, 0, lerp(-2.6, -0.55, k));
+            boss.rotation.y = 0;
+            boss.userData.rig.walking = true;
+            boss.userData.rig.talking = false;
+
+            const camPos = lerpVec3([-1.3, 1.6, 4.3], [1.85, 1.72, 3.6], k);
+            const look = [niles.position.x, 1.18, niles.position.z - 0.2];
+            engine.setCameraLookAt(camPos, look, lerp(48, 44, k));
+          } else if (p < 0.65) {
+            const k = smoothstep((p - 0.42) / 0.23);
+            niles.position.set(0.15, 0, 0.95);
+            niles.rotation.y = lerp(Math.PI / 2, Math.PI, k);
+            niles.userData.rig.walking = false;
+            niles.userData.rig.talking = true;
+
+            // Umbrella drops & clatters onto the wet cobblestones!
+            umbrella.position.set(lerp(0.49, 0.78, k), lerp(1.04, 0.16, k), lerp(1.17, 1.8, k));
+            umbrella.rotation.set(lerp(0.06, 1.48, k), k * 1.1, lerp(-0.18, 0.85, k));
+
+            thugL.position.set(-1.35, 0, 0.75);
+            thugL.rotation.y = 1.3;
+            thugL.userData.rig.walking = false;
+
+            thugR.position.set(1.45, 0, 0.75);
+            thugR.rotation.y = -1.3;
+            thugR.userData.rig.walking = false;
+
+            boss.position.set(0.15, 0, -0.55);
+            boss.rotation.y = 0;
+            boss.userData.rig.walking = false;
+            boss.userData.rig.talking = true;
+
+            const camPos = lerpVec3([1.85, 1.72, 3.6], [2.35, 1.9, 2.55], k);
+            engine.setCameraLookAt(camPos, [0.15, 1.2, 0.35], 44);
+          } else {
+            const k = smoothstep((p - 0.65) / 0.35);
+            const marchZ = lerp(0.95, -2.9, k);
+            niles.position.set(0.15, 0, marchZ);
+            niles.rotation.y = Math.PI;
+            niles.userData.rig.walking = true;
+            niles.userData.rig.talking = true;
+
+            thugL.position.set(-0.78, 0, marchZ + 0.15);
+            thugL.rotation.y = Math.PI;
+            thugL.userData.rig.walking = true;
+
+            thugR.position.set(1.08, 0, marchZ + 0.15);
+            thugR.rotation.y = Math.PI;
+            thugR.userData.rig.walking = true;
+
+            boss.position.set(0.15, 0, lerp(-0.55, -3.5, k));
+            boss.rotation.y = Math.PI;
+            boss.userData.rig.walking = true;
+            boss.userData.rig.talking = false;
+
+            // Abandoned umbrella remains in rainy foreground as camera pulls low
+            umbrella.position.set(0.78, 0.16, 1.8);
+            umbrella.rotation.set(1.48, 1.1 + k * 0.25, 0.85);
+
+            const camPos = lerpVec3([2.35, 1.9, 2.55], [-1.2, 1.35, 3.3], k);
+            const look = lerpVec3([0.15, 1.2, -0.4], [0.25, 0.9, -1.6], k);
+            engine.setCameraLookAt(camPos, look, lerp(44, 46, k));
+          }
+        },
+      };
+    },
   },
   {
     id: "piano_cork",
+    sceneId: "apartment",
     kicker: "TUESDAY · 3:14 AM · ELLIOTT BAY TOWERS, UNIT 1901",
     title: "The Ransom in the Strings",
-    caption: "While Frasier sleeps, a gloved intruder creeps past the African art, jams a cheap wine cork straight into the Steinway strings, and leaves a ransom note—with a split infinitive.",
-    sfx: "cork",
-    durationMs: 6500,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg ken-burns-a" aria-hidden="true">
-        <rect width="800" height="400" fill="#17100c"/>
-        <!-- Steinway body & gold soundboard harp -->
-        <polygon points="80,290 720,290 660,115 160,115" fill="#111010" stroke="#3c281b" stroke-width="4"/>
-        <polygon points="150,255 650,255 605,135 205,135" fill="#8f6c28" opacity="0.65"/>
-        <!-- Piano strings -->
-        <g stroke="#e6c87a" stroke-width="1.4" opacity="0.72">
-          <line x1="185" y1="250" x2="230" y2="140"/><line x1="225" y1="250" x2="265" y2="140"/>
-          <line x1="265" y1="250" x2="300" y2="140"/><line x1="305" y1="250" x2="335" y2="140"/>
-          <line x1="345" y1="250" x2="370" y2="140"/><line x1="385" y1="250" x2="405" y2="140"/>
-          <line x1="425" y1="250" x2="440" y2="140"/><line x1="465" y1="250" x2="475" y2="140"/>
-          <line x1="505" y1="250" x2="510" y2="140"/><line x1="545" y1="250" x2="545" y2="140"/>
-        </g>
-        <!-- Piano keys along bottom -->
-        <rect x="130" y="290" width="540" height="58" fill="#efe6d5"/>
-        <g fill="#151313">
-          <rect x="165" y="290" width="22" height="36"/><rect x="205" y="290" width="22" height="36"/>
-          <rect x="275" y="290" width="22" height="36"/><rect x="315" y="290" width="22" height="36"/>
-          <rect x="355" y="290" width="22" height="36"/><rect x="425" y="290" width="22" height="36"/>
-          <rect x="465" y="290" width="22" height="36"/><rect x="535" y="290" width="22" height="36"/>
-          <rect x="575" y="290" width="22" height="36"/>
-        </g>
-        <!-- Folded Ransom Note with Merlot stain -->
-        <g transform="translate(260, 158) rotate(-5)">
-          <rect x="0" y="0" width="245" height="92" fill="#f3e5c8" stroke="#9e8252" stroke-width="2"/>
-          <circle cx="215" cy="70" r="18" fill="#701824" opacity="0.48"/>
-          <text x="16" y="34" font-family="Georgia, serif" font-size="16" fill="#2a1610" font-style="italic">EIGHT CASES, OR THE</text>
-          <text x="16" y="56" font-family="Georgia, serif" font-size="16" fill="#2a1610" font-style="italic">FANCY ONE GETS IT.</text>
-          <text x="115" y="80" font-family="Georgia, serif" font-size="13" fill="#6c1c26">— The Cork Crew</text>
-        </g>
-        <!-- Jammed Cork -->
-        <g transform="translate(530, 175) rotate(18)">
-          <rect x="-18" y="-32" width="36" height="64" rx="5" fill="#c2955e" stroke="#6c4924" stroke-width="2"/>
-          <rect x="-18" y="-8" width="36" height="14" fill="#6c1c26" opacity="0.8"/>
-        </g>
-      </svg>
-    `,
+    caption:
+      "While Frasier sleeps, a gloved intruder creeps past the African art, jams a cheap wine cork into the Steinway strings, and leaves a ransom note—with a split infinitive.",
+    sfx: null,
+    midSfxAt: 0.45,
+    midSfx: "cork",
+    durationMs: 6800,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
+      const built = buildScene("apartment", dummy);
+      // Hide daytime Martin & default Eddie; midnight apartment!
+      for (const npc of built.npcs.values()) npc.visible = false;
+      dimSceneLights(built.group, 0.26);
+
+      const moonShaft = new THREE.PointLight(0x8bb6ea, 2.6, 13, 1.3);
+      moonShaft.position.set(-1.1, 3.0, -2.0);
+      built.group.add(moonShaft);
+
+      const warmRim = new THREE.PointLight(0xd9a05b, 1.2, 10, 1.4);
+      warmRim.position.set(1.8, 2.2, 1.4);
+      built.group.add(warmRim);
+
+      // Oversized gleaming cork highlight placed right on the Steinway harp when jammed
+      const heroCork = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.072, 0.22, 10),
+        new THREE.MeshStandardMaterial({ color: 0xd4a468, emissive: 0x3b220b, emissiveIntensity: 0.5, roughness: 0.65 })
+      );
+      heroCork.position.set(-0.95, 1.22, -2.02);
+      heroCork.rotation.z = 0.42;
+      heroCork.visible = false;
+      built.group.add(heroCork);
+
+      const burglar = createCharacter("thug");
+      burglar.position.set(1.95, 0, -0.15);
+      const eddie = createCharacter("eddie");
+      eddie.position.set(1.25, 0, 1.05);
+      eddie.rotation.y = -2.2;
+      built.group.add(burglar, eddie);
+
+      return {
+        group: built.group,
+        bgColor: 0x0b1019,
+        fogColor: 0x0d1420,
+        fogDensity: 0.02,
+        rain: null,
+        actors: [burglar, eddie],
+        update(p, engine) {
+          if (p < 0.36) {
+            const k = smoothstep(p / 0.36);
+            burglar.position.set(lerp(1.95, -0.05, k), 0, lerp(-0.15, -1.25, k));
+            burglar.rotation.y = Math.atan2(-2.0, -1.1);
+            burglar.userData.rig.walking = true;
+            burglar.userData.rig.talking = false;
+            heroCork.visible = false;
+          } else if (p < 0.68) {
+            burglar.position.set(-0.05, 0, -1.25);
+            burglar.rotation.y = -2.25;
+            burglar.userData.rig.walking = false;
+            burglar.userData.rig.talking = true;
+            heroCork.visible = p >= 0.45;
+          } else {
+            const k = smoothstep((p - 0.68) / 0.32);
+            burglar.position.set(lerp(-0.05, 3.6, k), 0, lerp(-1.25, -0.35, k));
+            burglar.rotation.y = Math.atan2(3.65, 0.9);
+            burglar.userData.rig.walking = true;
+            burglar.userData.rig.talking = false;
+            heroCork.visible = true;
+          }
+
+          // Eddie silently tracks the burglar across the living room
+          eddie.rotation.y = Math.atan2(
+            burglar.position.x - eddie.position.x,
+            burglar.position.z - eddie.position.z
+          );
+
+          const e = smoothstep(p);
+          const camPos = lerpVec3([2.65, 2.35, 3.35], [0.65, 1.85, 0.25], e);
+          const look = lerpVec3([-0.15, 1.15, -1.3], [-0.95, 1.18, -1.95], e);
+          engine.setCameraLookAt(camPos, look, lerp(50, 40, e));
+        },
+      };
+    },
   },
   {
     id: "deadbolt",
-    kicker: "TUESDAY · 3:19 AM · HALLWAY OUTSIDE 1901",
+    sceneId: "lobby",
+    kicker: "TUESDAY · 3:19 AM · ELLIOTT BAY TOWERS",
     title: "The Deadbolt & The Witness",
-    caption: "A brass deadbolt slides shut from the hall. Only one member of the Crane household is awake—sitting smugly on Martin's spare key and offering zero commentary.",
-    sfx: "bark",
+    caption:
+      "A brass deadbolt slides shut from the hall. Only one member of the Crane household is awake—sitting smugly on Martin's spare key and offering zero commentary.",
+    sfx: "door",
+    midSfxAt: 0.56,
+    midSfx: "bark",
     durationMs: 5800,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg ken-burns-b" aria-hidden="true">
-        <rect width="800" height="400" fill="#1c120d"/>
-        <!-- Mahogany apartment door -->
-        <rect x="190" y="25" width="420" height="350" fill="#462715" stroke="#26130a" stroke-width="8"/>
-        <rect x="230" y="60" width="340" height="125" fill="#3b2011" stroke="#6b4125" stroke-width="3"/>
-        <!-- Giant brass deadbolt sliding locked -->
-        <g transform="translate(510, 225)">
-          <circle cx="0" cy="0" r="44" fill="#c29a48" stroke="#6c501d" stroke-width="4"/>
-          <rect x="-10" y="-26" width="20" height="52" rx="4" fill="#402b10"/>
-          <rect x="44" y="-14" width="66" height="28" rx="3" fill="#e0bc66" stroke="#6c501d" stroke-width="3"/>
-        </g>
-        <!-- Eddie silhouette watching smugly in the foreground -->
-        <g transform="translate(215, 290)">
-          <ellipse cx="0" cy="40" rx="58" ry="34" fill="#efe6d6"/>
-          <ellipse cx="-14" cy="36" rx="22" ry="18" fill="#6e4728"/>
-          <circle cx="38" cy="12" r="24" fill="#efe6d6"/>
-          <polygon points="18,0 26,-18 36,2" fill="#6e4728"/>
-          <polygon points="44,0 56,-16 58,6" fill="#6e4728"/>
-          <circle cx="48" cy="12" r="4" fill="#161210"/>
-          <circle cx="34" cy="12" r="4" fill="#161210"/>
-          <circle cx="44" cy="22" r="5" fill="#161210"/>
-          <!-- Shiny key peeking under Eddie! -->
-          <circle cx="6" cy="70" r="9" fill="none" stroke="#e6c35c" stroke-width="3.5"/>
-          <rect x="15" y="68" width="22" height="5" fill="#e6c35c"/>
-        </g>
-      </svg>
-    `,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
+      const built = buildScene("lobby", dummy);
+      for (const npc of built.npcs.values()) npc.visible = false;
+      dimSceneLights(built.group, 0.38);
+
+      const sconce = new THREE.PointLight(0xffcb80, 3.0, 12, 1.3);
+      sconce.position.set(-0.35, 2.1, 1.75);
+      built.group.add(sconce);
+
+      const burglar = createCharacter("thug");
+      burglar.position.set(-1.8, 0, -2.4);
+
+      const eddie = createCharacter("eddie");
+      eddie.position.set(-0.35, 0, 1.45);
+      eddie.rotation.y = 0.2;
+
+      const spareKey = makeSpareKeyProp();
+      spareKey.position.set(0.05, 0.035, 1.65);
+      spareKey.rotation.y = 0.6;
+
+      built.group.add(burglar, eddie, spareKey);
+
+      return {
+        group: built.group,
+        bgColor: 0x101716,
+        fogColor: 0x121b19,
+        fogDensity: 0.018,
+        rain: null,
+        actors: [burglar, eddie],
+        update(p, engine) {
+          if (p < 0.38) {
+            const k = smoothstep(p / 0.38);
+            burglar.position.set(lerp(-1.8, 0.3, k), 0, lerp(-2.4, -3.5, k));
+            burglar.rotation.y = Math.atan2(2.1, -1.1);
+            burglar.userData.rig.walking = true;
+            burglar.userData.rig.talking = false;
+          } else if (p < 0.55) {
+            burglar.position.set(0.3, 0, -3.5);
+            burglar.rotation.y = Math.PI;
+            burglar.userData.rig.walking = false;
+            burglar.userData.rig.talking = true;
+          } else {
+            const k = smoothstep((p - 0.55) / 0.45);
+            burglar.position.set(lerp(0.3, 4.6, k), 0, lerp(-3.5, 0.6, k));
+            burglar.rotation.y = Math.atan2(4.3, 4.1);
+            burglar.userData.rig.walking = true;
+            burglar.userData.rig.talking = false;
+          }
+
+          spareKey.rotation.y = 0.6 + p * 1.6;
+          const e = smoothstep(p);
+          const camPos = lerpVec3([-1.4, 2.05, 3.6], [0.75, 0.92, 2.85], e);
+          const look = lerpVec3([-0.1, 1.05, -1.2], [-0.2, 0.32, 1.5], e);
+          engine.setCameraLookAt(camPos, look, lerp(48, 38, e));
+        },
+      };
+    },
   },
   {
     id: "pier54_twist_tease",
+    sceneId: "niles_cell",
     kicker: "MEANWHILE · AN UNDISCLOSED WATERFRONT CELLAR",
     title: "The First Pour",
-    caption: "Behind iron bars, a nervous kidnapper slides a warm glass of 'hospitality Merlot' across the stone floor. Niles adjusts his cuffs, inhales once—and begins to take notes.",
+    caption: 'CORK GUARD: "Here—warm hospitality Merlot. Drink up, fancy-pants."',
+    captionLateAt: 0.42,
+    captionLate:
+      'NILES: "Warm?! At seventy-four degrees?! Sit down, my dear man—you\'ve bruised the bouquet."',
     sfx: "bottle",
-    durationMs: 6500,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg ken-burns-a" aria-hidden="true">
-        <rect width="800" height="400" fill="#130b0a"/>
-        <!-- Moody warm cellar spotlight -->
-        <radialGradient id="bulb" cx="50%" cy="15%" r="65%">
-          <stop offset="0%" stop-color="#ffbe70" stop-opacity="0.45"/>
-          <stop offset="100%" stop-color="#120908" stop-opacity="0"/>
-        </radialGradient>
-        <rect width="800" height="400" fill="url(#bulb)"/>
-        <!-- Niles swirling glass calmly -->
-        <g transform="translate(400, 175)">
-          <rect x="-32" y="45" width="64" height="125" rx="8" fill="#3a4552"/>
-          <polygon points="-10,45 10,45 4,95 -4,95" fill="#8f2634"/>
-          <circle cx="0" cy="20" r="24" fill="#ecc7a8"/>
-          <path d="M-24,12 Q0,-12 24,12 Z" fill="#c29e5a"/>
-          <!-- Arching eyebrow -->
-          <path d="M-12,14 Q-6,8 -2,13" stroke="#3c2818" stroke-width="2.5" fill="none"/>
-          <path d="M4,12 Q10,6 15,12" stroke="#3c2818" stroke-width="2.5" fill="none"/>
-          <!-- Wine glass -->
-          <g transform="translate(56, 65)">
-            <path d="M-16,-22 L16,-22 L10,2 L-10,2 Z" fill="#701220" stroke="#d8e0e6" stroke-width="2"/>
-            <line x1="0" y1="2" x2="0" y2="28" stroke="#d8e0e6" stroke-width="2.5"/>
-            <line x1="-12" y1="28" x2="12" y2="28" stroke="#d8e0e6" stroke-width="2.5"/>
-          </g>
-        </g>
-        <!-- Iron cell bars foreground -->
-        <g fill="#22252a">
-          <rect x="120" y="0" width="14" height="400"/><rect x="235" y="0" width="14" height="400"/>
-          <rect x="350" y="0" width="14" height="400"/><rect x="465" y="0" width="14" height="400"/>
-          <rect x="580" y="0" width="14" height="400"/><rect x="695" y="0" width="14" height="400"/>
-          <rect x="0" y="275" width="800" height="14"/>
-        </g>
-      </svg>
-    `,
+    midSfxAt: 0.46,
+    midSfx: "chime",
+    durationMs: 7200,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 3, hasEddie: false };
+      const built = buildScene("niles_cell", dummy);
+      for (const npc of built.npcs.values()) npc.visible = false;
+
+      const niles = createCharacter("niles");
+      niles.position.set(0.28, 0, 1.25);
+      niles.rotation.y = Math.PI;
+
+      const wineGlass = makeWineGlassProp();
+      wineGlass.position.set(0.5, 1.08, 1.0);
+
+      const guard = createCharacter("thug");
+      guard.position.set(-0.25, 0, -1.55);
+      guard.rotation.y = 0.2;
+
+      built.group.add(niles, guard, wineGlass);
+
+      return {
+        group: built.group,
+        bgColor: 0x140d0b,
+        fogColor: 0x160e0c,
+        fogDensity: 0.025,
+        rain: null,
+        actors: [niles, guard],
+        update(p, engine) {
+          if (p < 0.42) {
+            guard.position.set(-0.25, 0, -1.55);
+            guard.rotation.y = 0.2;
+            guard.userData.rig.walking = false;
+            guard.userData.rig.talking = true;
+            niles.userData.rig.talking = false;
+            wineGlass.position.set(0.5, 1.06 + Math.sin(p * 18) * 0.015, 1.0);
+          } else {
+            const k = (p - 0.42) / 0.58;
+            // Guard paces nervously back and forth as Niles launches into his tannin lecture!
+            const paceX = -0.25 + Math.sin(k * Math.PI * 3.2) * 1.45;
+            guard.position.set(paceX, 0, -1.85);
+            guard.rotation.y = Math.cos(k * Math.PI * 3.2) > 0 ? Math.PI / 2 : -Math.PI / 2;
+            guard.userData.rig.walking = true;
+            guard.userData.rig.talking = false;
+
+            niles.userData.rig.talking = true;
+            // Niles swirls the Merlot glass while gesturing imperiously!
+            wineGlass.position.set(
+              0.52 + Math.cos(k * 20) * 0.04,
+              1.18 + Math.sin(k * 12) * 0.03,
+              0.92 + Math.sin(k * 20) * 0.04
+            );
+          }
+
+          // Sweeping camera pushes cleanly between iron bars toward Niles without bisecting his face!
+          const e = smoothstep(p);
+          const camPos =
+            p < 0.5
+              ? lerpVec3([0.15, 1.82, -2.85], [0.12, 1.56, 0.35], smoothstep(p / 0.5))
+              : lerpVec3([0.12, 1.56, 0.35], [1.55, 1.58, 2.55], smoothstep((p - 0.5) / 0.5));
+          const look = lerpVec3([0.28, 1.35, 0.3], [0.3, 1.35, 1.1], e);
+          engine.setCameraLookAt(camPos, look, lerp(48, 40, e));
+        },
+      };
+    },
   },
   {
     id: "title_slam",
-    kicker: "CRANE & CRANE INTERACTIVE PRESENTS",
+    sceneId: "apartment",
+    kicker: "DAY 1 · TUESDAY · 10:00 AM",
     title: "Niles is Missing",
-    caption: "Three rainy days. Eight Seattle landmarks. Eight cases of ransom wine. And one deeply imperiled gang of kidnappers.",
+    subtitleOverlay: "Frasier: Niles in Peril",
+    caption:
+      "Three rainy days. Eight Seattle landmarks. Eight cases of ransom wine. And one deeply imperiled gang of kidnappers.",
     sfx: "timeblock",
-    durationMs: 5200,
-    art: `
-      <svg viewBox="0 0 800 400" class="pro-svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="titleGlow" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stop-color="#4e2326"/>
-            <stop offset="100%" stop-color="#120b09"/>
-          </radialGradient>
-        </defs>
-        <rect width="800" height="400" fill="url(#titleGlow)"/>
-        <rect x="36" y="36" width="728" height="328" fill="none" stroke="#d4ae5a" stroke-width="2" opacity="0.65"/>
-        <text x="400" y="168" text-anchor="middle" font-family="Georgia, serif" font-size="60" fill="#f2e6ce" letter-spacing="4">NILES IS MISSING</text>
-        <text x="400" y="218" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="24" fill="#d4ae5a">Frasier: Niles in Peril</text>
-        <text x="400" y="278" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#b8a586" letter-spacing="3">A 1999 SEATTLE MYSTERY ADVENTURE</text>
-      </svg>
-    `,
+    durationMs: 5400,
+    buildRig() {
+      const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
+      const built = buildScene("apartment", dummy);
+
+      const frasier = createCharacter("frasier");
+      frasier.position.set(-1.05, 0, -0.7);
+      frasier.rotation.y = Math.PI;
+      built.group.add(frasier);
+
+      const actors = [frasier, ...built.npcs.values()];
+
+      return {
+        group: built.group,
+        bgColor: built.bgColor,
+        fogColor: built.fogColor,
+        fogDensity: built.fogDensity,
+        rain: null,
+        actors,
+        update(p, engine) {
+          const e = smoothstep(p);
+          // Frasier turns away from the rainy Seattle skyline window toward the Steinway & room
+          frasier.rotation.y = lerp(Math.PI, 0.45, smoothstep(clamp01((p - 0.15) / 0.6)));
+          frasier.userData.rig.talking = p > 0.55 && p < 0.85;
+
+          // Pull back smoothly right into Day 1's exact defaultCam establishing pose!
+          const camPos = lerpVec3([-0.55, 1.88, 1.05], [0.4, 2.8, 3.8], e);
+          const look = lerpVec3([-1.05, 1.42, -1.8], [0.2, 1.35, -1.2], e);
+          engine.setCameraLookAt(camPos, look, lerp(44, 48, e));
+        },
+      };
+    },
   },
 ];
 
@@ -263,6 +555,11 @@ export class ProloguePlayer {
     this.timer = null;
     this.onFinish = null;
     this.active = false;
+    this.shotElapsedMs = 0;
+    this.activeRig = null;
+    this.midSfxFired = false;
+    this.lateCaptionShown = false;
+
     this._keyHandler = (e) => {
       if (!this.active) return;
       if (e.key === "Escape") {
@@ -279,56 +576,124 @@ export class ProloguePlayer {
     this.onFinish = onFinish;
     this.index = 0;
     this.active = true;
+    this.game.audio?.unlock?.();
+    this.game.audio?.playTrack?.("TENSION");
+    if (typeof document !== "undefined" && document.body?.classList) {
+      document.body.classList.add("cutscene-active");
+    }
     this.root.classList.remove("hidden");
-    window.addEventListener("keydown", this._keyHandler);
-    this.game.audio.unlock();
-    this.game.audio.playTrack("title");
-    this._renderSlide();
+    this.root.classList.add("cinema-mode");
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this._keyHandler);
+    }
+
+    // Engage real-time 3D cutscene camera mode if Engine3D is present
+    if (this.game.engine?.setCutsceneMode) {
+      this.game.engine.setCutsceneMode(true, (dt) => this._tick3D(dt));
+      this.game.engine.resize?.();
+    }
+
+    this._renderScene(0);
   }
 
-  _clearTimer() {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  _tick3D(dt) {
+    if (!this.active) return;
+    const sc = PROLOGUE_SCENES[this.index];
+    if (!sc) return;
+
+    this.shotElapsedMs += dt * 1000;
+    const p = clamp01(this.shotElapsedMs / sc.durationMs);
+
+    if (this.activeRig?.update && this.game.engine) {
+      this.activeRig.update(p, this.game.engine);
+    }
+
+    // Trigger mid-shot beat SFX (cork pop, Eddie bark, dramatic chime)
+    if (!this.midSfxFired && sc.midSfx && sc.midSfxAt && p >= sc.midSfxAt) {
+      this.midSfxFired = true;
+      this.game.audio?.sfx?.(sc.midSfx);
+    }
+
+    // Trigger two-beat dialogue subtitle swap
+    if (!this.lateCaptionShown && sc.captionLate && sc.captionLateAt && p >= sc.captionLateAt) {
+      this.lateCaptionShown = true;
+      const capEl = this.root.querySelector?.("#pro-caption");
+      if (capEl) capEl.textContent = sc.captionLate;
     }
   }
 
-  _renderSlide() {
-    this._clearTimer();
-    const sc = PROLOGUE_SCENES[this.index];
+  _renderScene(idx) {
+    clearTimeout(this.timer);
+    this.index = idx;
+    this.shotElapsedMs = 0;
+    this.midSfxFired = false;
+    this.lateCaptionShown = false;
+
+    const sc = PROLOGUE_SCENES[idx];
     if (!sc) {
       this.finish();
       return;
     }
-    if (sc.sfx === "timeblock") this.game.audio.playStinger("timeblock");
-    else if (sc.sfx) this.game.audio.sfx(sc.sfx);
 
-    const isLast = this.index === PROLOGUE_SCENES.length - 1;
+    if (sc.sfx) this.game.audio?.sfx?.(sc.sfx);
+
+    // Mount real-time 3D WebGL set for this shot
+    this.activeRig = null;
+    if (this.game.engine?.loadCutsceneSet && typeof sc.buildRig === "function") {
+      this.activeRig = sc.buildRig();
+      this.game.engine.loadCutsceneSet(this.activeRig);
+      this.activeRig.update(0, this.game.engine);
+    }
+
+    const isLast = idx === PROLOGUE_SCENES.length - 1;
+    const dots = PROLOGUE_SCENES.map(
+      (s, i) => `<span class="pro-dot ${i <= idx ? "on" : ""}" title="${s.title}"></span>`
+    ).join("");
+
     this.root.innerHTML = `
-      <div class="prologue-frame" role="dialog" aria-label="Opening Cinematic">
-        <div class="prologue-top">
-          <span class="prologue-kicker">${sc.kicker}</span>
-          <div class="prologue-dots">
-            ${PROLOGUE_SCENES.map((_, i) => `<span class="pro-dot ${i <= this.index ? "on" : ""}"></span>`).join("")}
+      <div class="cinema-shell" data-scene="${sc.id}">
+        <div class="cinema-bar cinema-bar-top">
+          <div class="cinema-meta">
+            <span class="prologue-kicker">${sc.kicker}</span>
+            <span class="cinema-shot-title">${sc.title}</span>
           </div>
-          <button type="button" class="prologue-skip" id="pro-skip-btn">Skip Prologue ⏭</button>
+          <div class="prologue-dots">${dots}</div>
+          <div class="cinema-controls">
+            <button type="button" class="cinema-btn" id="btn-prologue-next">${isLast ? "Begin Case ▸" : "Next Cut ▸"}</button>
+            <button type="button" class="prologue-skip" id="btn-prologue-skip">Skip Prologue ⏭</button>
+          </div>
         </div>
-        <div class="prologue-stage">
-          ${sc.art}
+
+        <div class="cinema-viewport">
+          <div class="cinema-cut-fade"></div>
+          ${
+            sc.subtitleOverlay
+              ? `<div class="cinema-title-overlay">
+                   <p class="cinema-title-kicker">CRANE &amp; CRANE INTERACTIVE PRESENTS</p>
+                   <h2>NILES IS MISSING</h2>
+                   <p class="cinema-title-sub">${sc.subtitleOverlay}</p>
+                 </div>`
+              : ""
+          }
         </div>
-        <div class="prologue-sub">
-          <h3>${sc.title}</h3>
-          <p>${sc.caption}</p>
-          <div class="prologue-actions">
-            <span class="prologue-progress"><i style="animation-duration:${sc.durationMs}ms"></i></span>
-            <button type="button" class="gold-btn prologue-next-btn" id="pro-next-btn">${isLast ? "Begin Day 1 ▸" : "Next Scene ▸"}</button>
+
+        <div class="cinema-bar cinema-bar-bottom">
+          <p id="pro-caption" class="cinema-caption">${sc.caption}</p>
+          <div class="prologue-progress">
+            <i style="animation-duration:${sc.durationMs}ms"></i>
           </div>
         </div>
       </div>
     `;
 
-    this.root.querySelector("#pro-skip-btn").addEventListener("click", () => this.skip());
-    this.root.querySelector("#pro-next-btn").addEventListener("click", () => this.next());
+    this.root.querySelector("#btn-prologue-skip")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.skip();
+    });
+    this.root.querySelector("#btn-prologue-next")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.next();
+    });
 
     this.timer = setTimeout(() => {
       if (this.active) this.next();
@@ -336,27 +701,40 @@ export class ProloguePlayer {
   }
 
   next() {
-    this.index += 1;
-    if (this.index >= PROLOGUE_SCENES.length) {
-      this.finish();
+    if (!this.active) return;
+    if (this.index + 1 < PROLOGUE_SCENES.length) {
+      this._renderScene(this.index + 1);
     } else {
-      this.game.audio.sfx("click");
-      this._renderSlide();
+      this.finish();
     }
   }
 
   skip() {
-    this.game.audio.sfx("click");
     this.finish();
   }
 
   finish() {
-    this._clearTimer();
+    clearTimeout(this.timer);
+    this.timer = null;
     this.active = false;
-    window.removeEventListener("keydown", this._keyHandler);
+    this.activeRig = null;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._keyHandler);
+    }
+    if (typeof document !== "undefined" && document.body?.classList) {
+      document.body.classList.remove("cutscene-active");
+    }
+    this.root.classList.remove("cinema-mode");
     this.root.classList.add("hidden");
+    this.root.innerHTML = "";
+
+    if (this.game.engine?.setCutsceneMode) {
+      this.game.engine.setCutsceneMode(false);
+      this.game.engine.resize?.();
+    }
+
     const cb = this.onFinish;
     this.onFinish = null;
-    cb?.();
+    if (cb) cb();
   }
 }

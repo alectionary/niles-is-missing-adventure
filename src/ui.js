@@ -609,10 +609,7 @@ export class UIController {
 
     this.drawerEl.querySelector("#btn-watch-prologue").addEventListener("click", () => {
       this.closeDrawer();
-      this.game.prologue.play(() => {
-        const curBlock = getBlock(this.game.state);
-        this.game.audio.playTrack(curBlock.music);
-      });
+      this.game.replayPrologueInGame();
     });
   }
 
