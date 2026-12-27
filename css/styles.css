@@ -1368,7 +1368,7 @@ html, body {
 }
 
 /* ============================================================================
-   Skippable 1999 Gabriel Knight 3 Painted Graphic Novel Opening Prologue
+   Skippable 1999 Gabriel Knight 3 Auto-Playing Painted Graphic Novel Cinematic
    ============================================================================ */
 body.cutscene-active #hud-bar,
 body.cutscene-active #bottom-strip,
@@ -1377,24 +1377,26 @@ body.cutscene-active #verb-wheel {
   display: none !important;
 }
 
-#prologue-overlay.gn-reader-mode {
-  background: radial-gradient(ellipse at center, #201712 0%, #0d0907 100%);
+#prologue-overlay.gn-cinema-mode {
+  background: radial-gradient(ellipse at center, #1c1410 0%, #090605 100%);
   backdrop-filter: blur(4px);
   padding: 0;
   align-items: stretch;
   justify-content: stretch;
+  overflow: hidden;
 }
 
-.gn-reader-shell {
+.gn-cinema-shell {
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  overflow: hidden;
 }
 
-.gn-reader-bar {
-  background: rgba(14, 10, 8, 0.96);
+.gn-cinema-bar {
+  background: rgba(12, 9, 7, 0.96);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1403,14 +1405,17 @@ body.cutscene-active #verb-wheel {
   z-index: 3;
 }
 
-.gn-reader-top {
-  padding: max(9px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 9px max(18px, env(safe-area-inset-left));
-  border-bottom: 1px solid rgba(212, 174, 90, 0.36);
+.gn-cinema-top {
+  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
+  border-bottom: 1px solid rgba(212, 174, 90, 0.34);
 }
 
-.gn-reader-bottom {
-  padding: 9px max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-  border-top: 1px solid rgba(212, 174, 90, 0.36);
+.gn-cinema-bottom {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px max(18px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  border-top: 1px solid rgba(212, 174, 90, 0.34);
 }
 
 .gn-reader-meta {
@@ -1453,7 +1458,7 @@ body.cutscene-active #verb-wheel {
   color: var(--parchment);
   font-family: var(--font-serif);
   font-size: 0.82rem;
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
@@ -1464,19 +1469,14 @@ body.cutscene-active #verb-wheel {
   background: rgba(212, 174, 90, 0.28);
 }
 
-.cinema-btn:disabled {
-  opacity: 0.38;
-  cursor: default;
-}
-
 .gn-next-btn {
   background: linear-gradient(180deg, #cfa64e 0%, #987126 100%);
   border: 1px solid #ffe7a8;
   color: #191008;
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: 0.84rem;
-  padding: 7px 15px;
+  font-size: 0.8rem;
+  padding: 5px 13px;
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
@@ -1492,7 +1492,7 @@ body.cutscene-active #verb-wheel {
   color: var(--parchment);
   font-family: var(--font-serif);
   font-size: 0.8rem;
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
@@ -1503,82 +1503,81 @@ body.cutscene-active #verb-wheel {
   background: var(--burgundy);
 }
 
-.gn-page-dots {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gn-page-dot {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 174, 90, 0.45);
-  background: rgba(212, 174, 90, 0.1);
-  color: var(--parchment-muted);
-  font-family: var(--font-serif);
-  font-size: 0.78rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gn-page-dot.active {
-  background: var(--brass);
-  border-color: #ffe8ad;
-  color: #181009;
-  font-weight: 700;
-}
-
-/* Scrollable Comic Book Stage */
-.gn-reader-scroll {
+/* Single-Viewport Zero-Scroll Cinema Stage */
+.gn-cinema-stage {
   flex: 1;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 16px max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: center;
+  cursor: pointer;
 }
 
-/* Warm Textured Vintage 1999 Comic Paper Sheet (matches GK3 graphic novel stock) */
-@keyframes gnPageTurnIn {
-  0% { opacity: 0; transform: translateY(6px); }
-  100% { opacity: 1; transform: translateY(0); }
+@keyframes gnShotFadeIn {
+  0% { opacity: 0; transform: scale(0.985); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
-.gn-paper-sheet {
-  width: min(860px, 100%);
+/* Warm Vintage 1999 Comic Paper Mat — strictly constrained to fit 100% inside viewport */
+.gn-paper-frame {
   background:
     radial-gradient(ellipse at 25% 18%, rgba(255, 250, 236, 0.65) 0%, transparent 55%),
-    radial-gradient(ellipse at 80% 85%, rgba(214, 198, 166, 0.45) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 85%, rgba(214, 198, 166, 0.42) 0%, transparent 60%),
     #f2ead8;
-  padding: 12px 12px 8px;
+  padding: 10px;
   border-radius: 2px;
   box-shadow:
-    0 20px 54px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(255, 245, 224, 0.18),
-    inset 0 0 28px rgba(154, 126, 86, 0.18);
-  animation: gnPageTurnIn 0.28s ease-out;
+    0 24px 64px rgba(0, 0, 0, 0.84),
+    0 0 0 1px rgba(255, 245, 224, 0.16),
+    inset 0 0 24px rgba(154, 126, 86, 0.16);
+  animation: gnShotFadeIn 0.45s ease-out;
 }
 
-.gn-page-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+.gn-ratio-16x9 {
+  width: min(980px, calc(100vw - 36px), calc((100dvh - 148px) * 16 / 9));
+}
+
+.gn-ratio-4x3 {
+  width: min(860px, calc(100vw - 36px), calc((100dvh - 148px) * 4 / 3));
 }
 
 .gn-panel {
   position: relative;
   margin: 0;
+  width: 100%;
   overflow: visible;
-  background: #1b1613;
-  box-shadow: 0 0 0 1px rgba(34, 24, 18, 0.16);
+  background: #181310;
+  box-shadow: 0 0 0 1px rgba(34, 24, 18, 0.18);
 }
 
-.gn-slot-wide {
-  grid-column: 1 / -1;
+.gn-art-clip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Gentle Motion-Comic Ken Burns Film Drift */
+@keyframes kbZoomIn {
+  0% { transform: scale(1.0) translate(0, 0); }
+  100% { transform: scale(1.06) translate(0, -0.8%); }
+}
+
+@keyframes kbZoomOut {
+  0% { transform: scale(1.06) translate(0, -0.5%); }
+  100% { transform: scale(1.0) translate(0, 0); }
+}
+
+@keyframes kbPanRight {
+  0% { transform: scale(1.055) translate(-1.6%, 0); }
+  100% { transform: scale(1.055) translate(1.4%, 0); }
+}
+
+@keyframes kbPanLeft {
+  0% { transform: scale(1.055) translate(1.4%, 0); }
+  100% { transform: scale(1.055) translate(-1.4%, 0); }
 }
 
 .gn-panel-img {
@@ -1588,30 +1587,55 @@ body.cutscene-active #verb-wheel {
   object-fit: cover;
   user-select: none;
   -webkit-user-drag: none;
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.kb-zoom-in { animation-name: kbZoomIn; }
+.kb-zoom-out { animation-name: kbZoomOut; }
+.kb-pan-right { animation-name: kbPanRight; }
+.kb-pan-left { animation-name: kbPanLeft; }
+
+.gn-cinema-shell.is-paused .gn-panel-img,
+.gn-cinema-shell.is-paused .gn-seg.active i {
+  animation-play-state: paused !important;
+}
+
+/* Timed Graphic Novel Dialogue & Narration Reveal */
+.gn-beat {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition: opacity 0.42s ease-out, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gn-beat.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 /* Understated Vintage Graphic Novel Narration Box */
 .gn-narrator {
   position: absolute;
   z-index: 4;
-  background: rgba(248, 240, 222, 0.95);
+  background: rgba(248, 240, 222, 0.96);
   color: #201711;
   border: 1.35px solid #261b15;
-  padding: 6px 10px;
+  padding: 7px 11px;
   font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
   font-style: italic;
-  font-size: clamp(0.74rem, 1.25vw, 0.88rem);
-  line-height: 1.28;
-  box-shadow: 0 2px 7px rgba(14, 10, 7, 0.28);
+  font-size: clamp(0.76rem, 1.35vw, 0.94rem);
+  line-height: 1.3;
+  box-shadow: 0 3px 10px rgba(14, 10, 7, 0.32);
   pointer-events: none;
 }
 
 .gn-narrator-compact {
   font-style: normal;
   font-weight: 600;
-  font-size: clamp(0.66rem, 1.05vw, 0.78rem);
+  font-size: clamp(0.68rem, 1.1vw, 0.82rem);
   letter-spacing: 0.04em;
-  padding: 4px 9px;
+  padding: 4px 10px;
   white-space: nowrap;
   width: max-content;
   max-width: calc(100% - 16px);
@@ -1625,18 +1649,18 @@ body.cutscene-active #verb-wheel {
   color: #1c1410;
   border: 1.5px solid #231914;
   border-radius: 46% / 44%;
-  padding: 11px 22px;
+  padding: 12px 24px;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(15, 10, 7, 0.28);
+  box-shadow: 0 3px 10px rgba(15, 10, 7, 0.32);
   pointer-events: none;
 }
 
 .gn-oval-text {
   display: block;
   font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  font-size: clamp(0.74rem, 1.2vw, 0.87rem);
+  font-size: clamp(0.78rem, 1.4vw, 0.98rem);
   font-weight: 500;
-  line-height: 1.24;
+  line-height: 1.25;
   color: #1c1410;
   text-wrap: balance;
 }
@@ -1648,61 +1672,108 @@ body.cutscene-active #verb-wheel {
 }
 
 .gn-tail-down-center {
-  width: 22px;
-  height: 16px;
-  bottom: -14px;
+  width: 24px;
+  height: 17px;
+  bottom: -15px;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .gn-tail-down-left {
-  width: 22px;
-  height: 16px;
-  bottom: -13px;
+  width: 24px;
+  height: 17px;
+  bottom: -14px;
   left: 20%;
 }
 
 .gn-tail-down-right {
-  width: 22px;
-  height: 16px;
-  bottom: -13px;
+  width: 24px;
+  height: 17px;
+  bottom: -14px;
   right: 20%;
 }
 
 .gn-tail-up-center {
-  width: 22px;
-  height: 16px;
-  top: -14px;
+  width: 24px;
+  height: 17px;
+  top: -15px;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .gn-tail-up-left {
-  width: 22px;
-  height: 16px;
-  top: -13px;
+  width: 24px;
+  height: 17px;
+  top: -14px;
   left: 20%;
 }
 
 .gn-tail-left {
-  width: 16px;
-  height: 19px;
-  left: -14px;
+  width: 17px;
+  height: 20px;
+  left: -15px;
   top: 50%;
   transform: translateY(-50%);
 }
 
-.gn-paper-folio {
+/* Segmented 9-Shot Cinema Timeline Scrubber */
+.gn-timeline {
   display: flex;
-  justify-content: space-between;
+  gap: 6px;
+  width: min(980px, 100%);
+  margin: 0 auto;
+}
+
+.gn-seg {
+  flex: 1;
+  height: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: rgba(212, 174, 90, 0.22);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.gn-seg i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--brass);
+}
+
+.gn-seg.done i {
+  width: 100%;
+}
+
+@keyframes gnSegFill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.gn-seg.active i {
+  animation-name: gnSegFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.gn-cinema-foot-row {
+  display: flex;
   align-items: center;
-  margin-top: 7px;
-  padding: 0 4px;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(980px, 100%);
+  margin: 0 auto;
+}
+
+.gn-cinema-hint {
   font-family: var(--font-serif);
-  font-size: 0.72rem;
   font-style: italic;
-  color: #6b5842;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  color: var(--parchment-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 
@@ -1754,39 +1825,50 @@ body.cutscene-active #verb-wheel {
 }
 
 @media (max-width: 680px) {
-  .gn-reader-top {
+  .gn-cinema-top {
     padding: max(8px, env(safe-area-inset-top)) 10px 8px 10px;
-    gap: 8px;
+    gap: 6px;
   }
 
-  .gn-reader-bottom {
-    padding: 8px 10px max(10px, env(safe-area-inset-bottom)) 10px;
-    gap: 8px;
+  .gn-cinema-bottom {
+    padding: 7px 10px max(9px, env(safe-area-inset-bottom)) 10px;
+    gap: 6px;
   }
 
   .gn-reader-title {
-    font-size: 0.86rem;
+    font-size: 0.82rem;
+  }
+
+  .gn-reader-actions {
+    gap: 5px;
   }
 
   .cinema-btn,
   .gn-next-btn,
   .prologue-skip {
-    padding: 7px 10px;
-    font-size: 0.76rem;
-    min-height: 38px;
+    padding: 6px 8px;
+    font-size: 0.72rem;
+    min-height: 34px;
   }
 
-  .gn-reader-scroll {
-    padding: 8px max(8px, env(safe-area-inset-right)) 14px max(8px, env(safe-area-inset-left));
+  .gn-cinema-stage {
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
   }
 
-  .gn-paper-sheet {
-    padding: 8px 8px 6px;
+  .gn-paper-frame {
+    padding: 7px;
   }
 
-  .gn-page-grid {
-    grid-template-columns: 1fr;
-    gap: 8px;
+  .gn-ratio-16x9 {
+    width: min(calc(100vw - 16px), calc((100dvh - 142px) * 16 / 9));
+  }
+
+  .gn-ratio-4x3 {
+    width: min(calc(100vw - 16px), calc((100dvh - 142px) * 4 / 3));
+  }
+
+  .gn-cinema-hint {
+    font-size: 0.7rem;
   }
 
   .gn-narrator {
@@ -1806,7 +1888,7 @@ body.cutscene-active #verb-wheel {
   }
 
   .gn-oval-text {
-    font-size: 0.68rem;
+    font-size: 0.69rem;
     line-height: 1.22;
   }
 
