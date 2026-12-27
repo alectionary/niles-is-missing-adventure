@@ -249,6 +249,13 @@ class NilesAdventureGame {
   executeVerb(hotspot, verb) {
     this.audio.sfx("click");
     const run = () => {
+      if (hotspot?.object && ["inspect", "look", "sniff", "talk", "take", "bonmot"].includes(verb)) {
+        this.engine.focusHotspotCamera?.(hotspot, verb);
+      }
+      if (verb === "inspect") {
+        this.ui.openClueLoupe(hotspot.id);
+        return;
+      }
       handleInteraction(this, hotspot, verb);
       this.ui.updateHud();
       this.saveNow();

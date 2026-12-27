@@ -3,6 +3,11 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { applyGk3CameraDrag, applyGk3PinchGlide, clampCameraState } from "./camera_math.js";
 import { animateCharacter, createCharacter } from "./characters.js";
+import {
+  resolveCameraColliders,
+  resolveCircleColliders,
+  stepActorWithCollision,
+} from "./collision.js";
 
 export class Engine3D {
   constructor(canvas, callbacks) {
@@ -26,7 +31,7 @@ export class Engine3D {
     this.clock = new THREE.Clock();
     this.elapsed = 0;
 
-    // GK3 Camera State (Free-Roam + Follow)
+    // GK3 Camera State (Free-Roam + Follow + Optical Zoom)
     this.camMode = "follow"; // "follow" | "free"
     this.camPos = new THREE.Vector3(0, 3.2, 6.2);
     this.camYaw = 0;
@@ -34,7 +39,10 @@ export class Engine3D {
     this.targetCamPos = null;
     this.targetYaw = null;
     this.targetPitch = null;
+    this.targetFov = 48;
+    this._preZoomPose = null;
     this.bounds = { minX: -6, maxX: 6, minZ: -5, maxZ: 5, maxY: 6.5 };
+    this.colliders = [];
 
     // Actors & Hotspots
     this.sceneGroup = null;
@@ -53,6 +61,7 @@ export class Engine3D {
     // Navigation
     this.walkTarget = null;
     this.onWalkDone = null;
+    this.walkStuckTime = 0;
     this.talkingActor = null;
 
     // Raycasting & Input
@@ -88,6 +97,10 @@ export class Engine3D {
       this.keys.add(k);
       if (k === "c" && !e.repeat) {
         this.toggleCameraMode();
+      } else if ((k === "z" || k === "=" || k === "+") && !e.repeat) {
+        this.adjustZoom(-6);
+      } else if ((k === "x" || k === "-" || k === "_") && !e.repeat) {
+        this.adjustZoom(6);
       }
     });
     window.addEventListener("keyup", (e) => {
@@ -141,6 +154,8 @@ export class Engine3D {
           const cdy = center.y - this.pinchLastCenter.y;
           applyGk3CameraDrag(cam, cdx, cdy, "tilt_strafe", this.bounds);
           applyGk3PinchGlide(cam, dist - this.pinchLastDist, this.bounds);
+          resolveCameraColliders(cam, 0.28, this.colliders);
+          clampCameraState(cam, this.bounds);
           this.camPos.set(cam.x, cam.y, cam.z);
           this.camYaw = cam.yaw;
           this.camPitch = cam.pitch;
@@ -161,6 +176,7 @@ export class Engine3D {
 
         if (this.dragMoved && (dx !== 0 || dy !== 0)) {
           this.targetCamPos = null;
+          this._preZoomPose = null;
           if (this.camMode === "follow") this.toggleCameraMode("free");
           const dragMode = this.dragButton === 2 || e.shiftKey ? "tilt_strafe" : "glide";
           const cam = {
@@ -171,6 +187,8 @@ export class Engine3D {
             pitch: this.camPitch,
           };
           applyGk3CameraDrag(cam, dx, dy, dragMode, this.bounds);
+          resolveCameraColliders(cam, 0.28, this.colliders);
+          clampCameraState(cam, this.bounds);
           this.camPos.set(cam.x, cam.y, cam.z);
           this.camYaw = cam.yaw;
           this.camPitch = cam.pitch;
@@ -227,6 +245,8 @@ export class Engine3D {
   }
 
   applyCameraPreset(pos, lookAt) {
+    this._preZoomPose = null;
+    this.targetFov = 48;
     this.targetCamPos = new THREE.Vector3(pos[0], pos[1], pos[2]);
     const dir = new THREE.Vector3(lookAt[0] - pos[0], lookAt[1] - pos[1], lookAt[2] - pos[2]).normalize();
     this.targetYaw = Math.atan2(-dir.x, -dir.z);
@@ -239,6 +259,94 @@ export class Engine3D {
     this.camYaw = Math.atan2(-dir.x, -dir.z);
     this.camPitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
     this.targetCamPos = null;
+    this.targetFov = 48;
+    this._preZoomPose = null;
+  }
+
+  adjustZoom(deltaFov) {
+    this.targetFov = Math.max(24, Math.min(56, (this.targetFov || 48) + deltaFov));
+    this.cb.onZoomChange?.(this.targetFov);
+  }
+
+  resetZoom() {
+    this.targetFov = 48;
+    this.cb.onZoomChange?.(this.targetFov);
+  }
+
+  focusHotspotCamera(hotspot, verb = "look") {
+    if (!hotspot?.object) return;
+    if (!this._preZoomPose) {
+      this._preZoomPose = {
+        pos: this.camPos.clone(),
+        yaw: this.camYaw,
+        pitch: this.camPitch,
+        fov: this.targetFov,
+      };
+    }
+
+    const box = new THREE.Box3().setFromObject(hotspot.object);
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    if (!Number.isFinite(center.x)) return;
+
+    // Frame slightly above mid-height for characters/props
+    const lookY = Math.max(0.55, Math.min(center.y + size.y * 0.14, 2.25));
+    const look = new THREE.Vector3(center.x, lookY, center.z);
+
+    // Choose flattering camera offset toward the protagonist or room center
+    const refX = this.protagonist ? this.protagonist.position.x : 0;
+    const refZ = this.protagonist ? this.protagonist.position.z : 1.5;
+    let vx = refX - center.x;
+    let vz = refZ - center.z;
+    const vLen = Math.hypot(vx, vz);
+    if (vLen < 0.25) {
+      vx = -center.x;
+      vz = 1.5 - center.z;
+    }
+    const norm = Math.hypot(vx, vz) || 1;
+    vx /= norm;
+    vz /= norm;
+
+    // Add slight GK3 over-the-shoulder angle for dialogue/inspection depth
+    const sideAngle = verb === "talk" ? 0.35 : 0.22;
+    const rx = vx * Math.cos(sideAngle) - vz * Math.sin(sideAngle);
+    const rz = vx * Math.sin(sideAngle) + vz * Math.cos(sideAngle);
+    const dist = verb === "talk" ? 2.15 : Math.max(1.55, Math.min(2.4, Math.max(size.x, size.z) + 1.1));
+
+    const cam = {
+      x: center.x + rx * dist,
+      y: Math.max(1.1, Math.min(lookY + 0.38, (this.bounds.maxY ?? 4.2) - 0.3)),
+      z: center.z + rz * dist,
+      yaw: 0,
+      pitch: 0,
+    };
+    clampCameraState(cam, this.bounds);
+    resolveCameraColliders(cam, 0.28, this.colliders);
+    clampCameraState(cam, this.bounds);
+
+    this.targetCamPos = new THREE.Vector3(cam.x, cam.y, cam.z);
+    const dir = new THREE.Vector3(look.x - cam.x, look.y - cam.y, look.z - cam.z).normalize();
+    this.targetYaw = Math.atan2(-dir.x, -dir.z);
+    this.targetPitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+    this.targetFov = verb === "talk" ? 38 : 34;
+    this.cb.onZoomChange?.(this.targetFov);
+  }
+
+  restoreZoomCamera() {
+    if (!this._preZoomPose) {
+      this.targetFov = 48;
+      this.cb.onZoomChange?.(48);
+      return;
+    }
+    const prev = this._preZoomPose;
+    this._preZoomPose = null;
+    this.targetCamPos = prev.pos.clone();
+    this.targetYaw = prev.yaw;
+    this.targetPitch = prev.pitch;
+    this.targetFov = prev.fov || 48;
+    this.cb.onZoomChange?.(this.targetFov);
   }
 
   setCutsceneMode(active, onUpdate = null) {
@@ -250,10 +358,12 @@ export class Engine3D {
       this.keys.clear();
       this.walkTarget = null;
       this.walkMarker.visible = false;
+      this._setHotspotHighlight(this.hovered, false);
       this.hovered = null;
       this.canvas.style.cursor = "default";
     } else {
       this.cutsceneActors = [];
+      this.targetFov = 48;
       if (this.camera.fov !== 48) {
         this.camera.fov = 48;
         this.camera.updateProjectionMatrix();
@@ -285,6 +395,7 @@ export class Engine3D {
     this.protagonist = null;
     this.eddie = null;
     this.hotspots = [];
+    this.colliders = [];
     this.npcs = new Map();
     this.floorMesh = null;
     this.customUpdater = null;
@@ -300,6 +411,8 @@ export class Engine3D {
   }
 
   loadBuiltScene(built, protagonistKind, hasEddie, wearingDisguise) {
+    this._setHotspotHighlight(this.hovered, false);
+    this.hovered = null;
     if (this.sceneGroup) {
       this.scene.remove(this.sceneGroup);
     }
@@ -310,6 +423,7 @@ export class Engine3D {
     this.scene.fog = new THREE.FogExp2(built.fogColor ?? 0x1a222d, built.fogDensity ?? 0.032);
 
     this.bounds = built.bounds || { minX: -5.5, maxX: 5.5, minZ: -4.5, maxZ: 4.5, maxY: 6.2 };
+    this.colliders = built.colliders || [];
     this.floorMesh = built.floorMesh;
     this.hotspots = built.hotspots || [];
     this.npcs = built.npcs || new Map();
@@ -317,12 +431,16 @@ export class Engine3D {
     this.customUpdater = built.onUpdate || null;
     this.walkTarget = null;
     this.onWalkDone = null;
+    this.walkStuckTime = 0;
     this.walkMarker.visible = false;
+    this.targetFov = 48;
+    this._preZoomPose = null;
 
-    // Protagonist
+    // Protagonist (resolved cleanly outside any collider!)
     this.protagonist = createCharacter(protagonistKind, { disguise: wearingDisguise && protagonistKind === "frasier" });
     const sp = built.spawn || [0, 0, 2.2];
-    this.protagonist.position.set(sp[0], sp[1], sp[2]);
+    const safeSp = resolveCircleColliders({ x: sp[0], z: sp[2] }, 0.34, this.colliders, this.bounds);
+    this.protagonist.position.set(safeSp.x, sp[1], safeSp.z);
     this.protagonist.rotation.y = built.spawnRot ?? Math.PI;
     this.sceneGroup.add(this.protagonist);
 
@@ -379,11 +497,11 @@ export class Engine3D {
   }
 
   walkProtagonistTo(x, z, onDone) {
-    const cx = Math.max(this.bounds.minX + 0.5, Math.min(this.bounds.maxX - 0.5, x));
-    const cz = Math.max(this.bounds.minZ + 0.5, Math.min(this.bounds.maxZ - 0.5, z));
-    this.walkTarget = new THREE.Vector3(cx, 0, cz);
+    const safe = resolveCircleColliders({ x, z }, 0.34, this.colliders, this.bounds);
+    this.walkTarget = new THREE.Vector3(safe.x, 0, safe.z);
     this.onWalkDone = onDone || null;
-    this.walkMarker.position.set(cx, 0.03, cz);
+    this.walkStuckTime = 0;
+    this.walkMarker.position.set(safe.x, 0.03, safe.z);
     this.walkMarker.visible = true;
   }
 
@@ -422,10 +540,34 @@ export class Engine3D {
     return hits.length ? hits[0].object.userData._hotspot : null;
   }
 
+  _setHotspotHighlight(hotspot, active) {
+    if (!hotspot?.object) return;
+    hotspot.object.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!m || !m.emissive) continue;
+        if (active) {
+          if (m.userData._origEmissive === undefined) {
+            m.userData._origEmissive = m.emissive.getHex();
+            m.userData._origEmissiveInt = m.emissiveIntensity ?? 1;
+          }
+          m.emissive.setHex(0x4b3518);
+          m.emissiveIntensity = Math.max(0.55, m.userData._origEmissiveInt);
+        } else if (m.userData._origEmissive !== undefined) {
+          m.emissive.setHex(m.userData._origEmissive);
+          m.emissiveIntensity = m.userData._origEmissiveInt;
+        }
+      }
+    });
+  }
+
   _updateHover(clientX, clientY) {
     const hit = this._raycastHotspot();
     if (hit !== this.hovered) {
+      this._setHotspotHighlight(this.hovered, false);
       this.hovered = hit;
+      this._setHotspotHighlight(this.hovered, true);
       this.canvas.style.cursor = hit ? "pointer" : "crosshair";
       this.cb.onHover?.(hit, clientX, clientY);
     } else if (hit) {
@@ -452,6 +594,8 @@ export class Engine3D {
 
   _clampCamera() {
     const cam = { x: this.camPos.x, y: this.camPos.y, z: this.camPos.z, yaw: this.camYaw, pitch: this.camPitch };
+    clampCameraState(cam, this.bounds);
+    resolveCameraColliders(cam, 0.28, this.colliders);
     clampCameraState(cam, this.bounds);
     this.camPos.set(cam.x, cam.y, cam.z);
     this.camPitch = cam.pitch;
@@ -487,7 +631,7 @@ export class Engine3D {
       return;
     }
 
-    // 1. Camera controls (GK3 Free-Roam WASD / Arrows + Q/E orbit)
+    // 1. Camera controls (GK3 Free-Roam WASD / Arrows + Q/E orbit + Smooth Optical Zoom)
     const moveSpeed = 4.6 * dt;
     const rotSpeed = 1.65 * dt;
     const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
@@ -529,6 +673,7 @@ export class Engine3D {
 
     if (manualCam) {
       this.targetCamPos = null;
+      this._preZoomPose = null;
       if (this.camMode === "follow") this.toggleCameraMode("free");
       this._clampCamera();
     } else if (this.targetCamPos) {
@@ -547,38 +692,69 @@ export class Engine3D {
       }
     }
 
+    // Smooth GK3 optical FOV zoom interpolation
+    if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+      this.camera.fov += (this.targetFov - this.camera.fov) * Math.min(1, dt * 6.0);
+      this.camera.updateProjectionMatrix();
+    }
+
     this.camera.position.copy(this.camPos);
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.y = this.camYaw;
     this.camera.rotation.x = this.camPitch;
     this.camera.rotation.z = 0;
 
-    // 2. Protagonist click-to-walk
+    // 2. Protagonist click-to-walk with real 3D obstacle collision & local steering
     if (this.protagonist && this.walkTarget) {
       const dx = this.walkTarget.x - this.protagonist.position.x;
       const dz = this.walkTarget.z - this.protagonist.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.14) {
+      if (dist < 0.16) {
         this.walkTarget = null;
         this.walkMarker.visible = false;
+        this.walkStuckTime = 0;
         this.protagonist.userData.rig.walking = false;
         const done = this.onWalkDone;
         this.onWalkDone = null;
         if (done) done();
       } else {
-        const step = Math.min(dist, 2.8 * dt);
-        this.protagonist.position.x += (dx / dist) * step;
-        this.protagonist.position.z += (dz / dist) * step;
-        const desiredRot = Math.atan2(dx, dz);
-        let rDiff = desiredRot - this.protagonist.rotation.y;
-        while (rDiff > Math.PI) rDiff -= Math.PI * 2;
-        while (rDiff < -Math.PI) rDiff += Math.PI * 2;
-        this.protagonist.rotation.y += rDiff * Math.min(1, dt * 10);
-        this.protagonist.userData.rig.walking = true;
+        const res = stepActorWithCollision(
+          this.protagonist.position,
+          this.walkTarget,
+          2.85 * dt,
+          0.34,
+          this.colliders,
+          this.bounds
+        );
+        const mx = res.x - this.protagonist.position.x;
+        const mz = res.z - this.protagonist.position.z;
+        this.protagonist.position.x = res.x;
+        this.protagonist.position.z = res.z;
+
+        if (res.blocked) {
+          this.walkStuckTime += dt;
+          if (this.walkStuckTime > 0.4) {
+            this.walkTarget = null;
+            this.walkMarker.visible = false;
+            this.walkStuckTime = 0;
+            this.protagonist.userData.rig.walking = false;
+            const done = this.onWalkDone;
+            this.onWalkDone = null;
+            if (done) done();
+          }
+        } else {
+          this.walkStuckTime = 0;
+          const desiredRot = Math.atan2(mx, mz);
+          let rDiff = desiredRot - this.protagonist.rotation.y;
+          while (rDiff > Math.PI) rDiff -= Math.PI * 2;
+          while (rDiff < -Math.PI) rDiff += Math.PI * 2;
+          this.protagonist.rotation.y += rDiff * Math.min(1, dt * 10);
+          this.protagonist.userData.rig.walking = true;
+        }
       }
     }
 
-    // 3. Eddie follows Frasier faithfully
+    // 3. Eddie follows Frasier faithfully around solid furniture
     if (this.eddie && this.protagonist) {
       const targetX = this.protagonist.position.x - Math.sin(this.protagonist.rotation.y) * 0.95 - 0.35;
       const targetZ = this.protagonist.position.z - Math.cos(this.protagonist.rotation.y) * 0.95 + 0.25;
@@ -586,11 +762,24 @@ export class Engine3D {
       const edz = targetZ - this.eddie.position.z;
       const edist = Math.hypot(edx, edz);
       if (edist > 0.38) {
-        const estep = Math.min(edist, 3.1 * dt);
-        this.eddie.position.x += (edx / edist) * estep;
-        this.eddie.position.z += (edz / edist) * estep;
-        this.eddie.rotation.y = Math.atan2(edx, edz);
-        this.eddie.userData.rig.walking = true;
+        const res = stepActorWithCollision(
+          this.eddie.position,
+          { x: targetX, z: targetZ },
+          3.1 * dt,
+          0.22,
+          this.colliders,
+          this.bounds
+        );
+        const emx = res.x - this.eddie.position.x;
+        const emz = res.z - this.eddie.position.z;
+        this.eddie.position.x = res.x;
+        this.eddie.position.z = res.z;
+        if (Math.hypot(emx, emz) > 0.005) {
+          this.eddie.rotation.y = Math.atan2(emx, emz);
+          this.eddie.userData.rig.walking = true;
+        } else {
+          this.eddie.userData.rig.walking = false;
+        }
       } else {
         this.eddie.userData.rig.walking = false;
       }

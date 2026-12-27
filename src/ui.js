@@ -1,10 +1,12 @@
 // Gabriel Knight 3 UI: Radial Context Verb Wheel, Dialogue & Verbal Duel panel,
 // Inventory & GK3 Disguise Workbench, Travel Map, Case Notebook, and Time-Block Cards.
 import { getBulldogEndingBlurb } from "./bulldog.js";
+import { CLUE_LOUPES, hasClueLoupe } from "./clues.js";
 import { DISGUISE_PARTS, ITEMS, TIME_BLOCKS, formatDuration, getBlock, isBlockReadyToAdvance } from "./state.js";
 
 const VERB_META = {
   look: { icon: "👁️", label: "Look" },
+  inspect: { icon: "🔎", label: "Close-Up" },
   talk: { icon: "💬", label: "Talk" },
   take: { icon: "✋", label: "Take / Use" },
   use: { icon: "🧰", label: "Use Item" },
@@ -171,11 +173,30 @@ export class UIController {
       b.className = "preset-btn";
       b.textContent = `${idx + 1}. ${p.label}`;
       b.addEventListener("click", () => {
+        this.tooltipEl.classList.add("hidden");
         this.game.audio.sfx("click");
         this.game.engine.applyCameraPreset(p.pos, p.look);
       });
       this.presetsEl.appendChild(b);
     });
+
+    // GK3 Optical Zoom In / Zoom Out buttons
+    for (const [label, delta, title] of [
+      ["🔍+", -6, "Zoom Camera In (Z)"],
+      ["🔍−", 6, "Zoom Camera Out (X)"],
+    ]) {
+      const zb = document.createElement("button");
+      zb.type = "button";
+      zb.className = "preset-btn zoom-btn";
+      zb.textContent = label;
+      zb.title = title;
+      zb.addEventListener("click", () => {
+        this.tooltipEl.classList.add("hidden");
+        this.game.audio.sfx("click");
+        this.game.engine.adjustZoom(delta);
+      });
+      this.presetsEl.appendChild(zb);
+    }
   }
 
   showHover(hotspot, x, y) {
@@ -206,6 +227,9 @@ export class UIController {
       if (v === "use") return !!st.selectedItem;
       return true;
     });
+    if (hasClueLoupe(hotspot.id) && !verbs.includes("inspect")) {
+      verbs.splice(1, 0, "inspect");
+    }
     if (st.selectedItem && !verbs.includes("use")) {
       verbs.push("use");
     }
@@ -328,6 +352,7 @@ export class UIController {
   closeDialogue(runDone = true) {
     this.dlgEl.classList.add("hidden");
     this.game.engine.setTalkingActor(null);
+    this.game.engine.restoreZoomCamera?.();
     const cb = this.dlgDoneCb;
     this.dlgDoneCb = null;
     this.dlgQueue = [];
@@ -350,9 +375,63 @@ export class UIController {
     else if (kind === "save") this._renderSaveDrawer();
   }
 
+  openClueLoupe(hotspotId) {
+    const clue = CLUE_LOUPES[hotspotId];
+    if (!clue) return;
+    this.hideVerbWheel();
+    this.activeDrawer = "clue";
+    this.drawerEl.classList.remove("hidden");
+
+    const st = this.game.state;
+    const render = (activeMsg = "Click any red forensic pin above to inspect the physical evidence closely.") => {
+      const inspectedCount = clue.points.filter((pt) => st.flags[`loupe_${clue.id}_${pt.id}`]).length;
+      this.drawerEl.innerHTML = `
+        <div class="drawer-panel">
+          <div class="drawer-head">
+            <h3>🔎 Close-Up Inspection · ${clue.title}</h3>
+            <button type="button" class="drawer-close">✕</button>
+          </div>
+          <p class="drawer-sub">${clue.subtitle} (${inspectedCount}/${clue.points.length} details logged)</p>
+          <div class="clue-loupe-board clue-style-${clue.visualStyle}">
+            <div class="clue-excerpt">${clue.excerpt}</div>
+            ${clue.points.map((pt) => {
+              const done = !!st.flags[`loupe_${clue.id}_${pt.id}`];
+              return `<button type="button" class="clue-pin ${done ? "inspected" : ""}" data-pid="${pt.id}" style="left:${pt.x}%;top:${pt.y}%">${done ? "✓" : "🔎"} ${pt.label}</button>`;
+            }).join("")}
+          </div>
+          <div class="clue-readout">${activeMsg}</div>
+        </div>
+      `;
+
+      this.drawerEl.querySelector(".drawer-close").addEventListener("click", () => this.closeDrawer());
+      this.drawerEl.querySelectorAll(".clue-pin").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const pt = clue.points.find((p) => p.id === btn.dataset.pid);
+          if (!pt) return;
+          const flag = `loupe_${clue.id}_${pt.id}`;
+          if (!st.flags[flag]) {
+            st.flags[flag] = true;
+            this.game.addNote(pt.note);
+            this.game.audio.sfx("points");
+            this.toast(`Logged forensic detail: ${pt.label}`);
+            this.game.saveNow();
+          } else {
+            this.game.audio.sfx("click");
+          }
+          render(pt.comment);
+        });
+      });
+    };
+    render();
+  }
+
   closeDrawer() {
+    const wasClue = this.activeDrawer === "clue";
     this.activeDrawer = null;
     this.drawerEl.classList.add("hidden");
+    if (wasClue) {
+      this.game.engine.restoreZoomCamera?.();
+    }
   }
 
   _renderInventory() {

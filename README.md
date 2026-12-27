@@ -26,7 +26,7 @@ Open `http://localhost:8080`. ES modules require HTTP.
 | **Left-click drag** | **GK3 Glide Camera** — move left/right to turn, push up/down to glide forward/backward |
 | **Right-click drag / Shift + drag** | Tilt camera pitch up/down and strafe left/right |
 | **WASD / Arrow keys / Q & E / R & F** | Keyboard glide, turn, and elevation |
-| **Scroll wheel** | Glide forward/backward |
+| **Scroll wheel / Z & X (`🔍+` / `🔍−`)** | Glide forward/backward and optically zoom camera lens (`24°–56°`) |
 | **C** | Toggle Free Camera vs. Orbit Camera |
 | **Space / Enter / Click** | Advance dialogue |
 | **Esc** | Close Verb Wheel, Drawer, or SIDNEY Terminal |
@@ -34,6 +34,7 @@ Open `http://localhost:8080`. ES modules require HTTP.
 ## Features
 
 * **3 Rainy Days · 10 Time Blocks:** Tuesday morning through Thursday afternoon across all 8 original Seattle locations (**Elliott Bay Apartment**, **Lobby & Loading Dock**, **Café Nervosa**, **KACL 780 AM**, **Pike Place Market**, **Le Cigare Volant + Hidden 1982 Cellar**, **Space Needle Observation Deck**, and **Pier 54 Waterfront Hideout**).
+* **1999 *Gabriel Knight 3* Craft & Tactile Investigation:** Faceted low-poly sculpted characters and props (curved S-body Steinway Grand Piano with harp & pedals, rolled-arm sofa, fluted Corinthian columns, iron-hooped oak barrels, ornate chandelier), solid **3D obstacle collision & local steering** for actors and camera, automatic **inspection camera zoom** + optical `🔍+`/`🔍−` zoom controls, hover rim highlights, and an interactive **🔎 Close-Up Forensic Clue Loupe** on signature physical evidence.
 * **Playable Niles Interludes:** Step into Niles's wingtips on Tuesday & Wednesday nights inside the holding cell to critique the captors' 74°F cellar and score their ransom Merlot a **72 out loud**.
 * **KACL-780 SIDNEY Workstation:** Interactive 1999 desktop suite featuring the **Handwriting Lab**, **On-Air Audio Scrubber**, **Le Bouchon Rouge Seattle Map Triangulation**, and live **Suspect & Vintage Dossiers**.
 * **GK3 Disguise Workbench:** Assemble a shameless **Cork-Sommelier Disguise** from Eddie's fur, triple-crème Brie wax, the piano cork, and a service apron to bluff past Le Cigare Volant's Maître d'.

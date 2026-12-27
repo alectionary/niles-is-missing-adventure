@@ -1671,3 +1671,105 @@ body.cutscene-active #verb-wheel {
     font-size: 0.88rem;
   }
 }
+
+/* ============================================================================
+   GK3 Optical Zoom Controls & Interactive Close-Up Clue Inspection Loupe
+   ============================================================================ */
+.zoom-btn {
+  border-color: var(--brass) !important;
+  color: var(--brass) !important;
+  font-weight: bold;
+}
+
+.clue-loupe-board {
+  position: relative;
+  min-height: 220px;
+  border: 2px solid var(--brass);
+  border-radius: 6px;
+  padding: 20px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.55);
+}
+
+.clue-style-parchment {
+  background: radial-gradient(circle at 75% 65%, rgba(112, 22, 34, 0.45) 0%, transparent 24%),
+    linear-gradient(135deg, #efe0be 0%, #d8c295 100%);
+  color: #29160d;
+}
+
+.clue-style-cardboard {
+  background: linear-gradient(135deg, #cbb389 0%, #9f845a 100%);
+  color: #24130b;
+}
+
+.clue-style-napkin {
+  background: linear-gradient(135deg, #f7f1e3 0%, #e5dac2 100%);
+  color: #2a1810;
+}
+
+.clue-style-brass {
+  background: radial-gradient(circle at 50% 45%, #5b4520 0%, #24190c 100%);
+  color: #f5e5c4;
+}
+
+.clue-style-mahogany {
+  background: linear-gradient(135deg, #4b2517 0%, #24110b 100%);
+  color: #f2e2c2;
+}
+
+.clue-style-optics {
+  background: radial-gradient(circle at 50% 50%, #1d364a 0%, #09121a 78%);
+  color: #c8ecff;
+}
+
+.clue-excerpt {
+  max-width: 82%;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.clue-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: rgba(116, 24, 34, 0.92);
+  border: 1.5px solid #ffe299;
+  color: #fff6e0;
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  padding: 5px 10px;
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.clue-pin:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+  background: #962230;
+}
+
+.clue-pin.inspected {
+  background: rgba(29, 102, 74, 0.92);
+  border-color: #8bf5d4;
+}
+
+.clue-readout {
+  padding: 12px 14px;
+  background: rgba(14, 9, 7, 0.78);
+  border: 1px solid rgba(212, 174, 90, 0.42);
+  border-radius: 5px;
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--parchment);
+  min-height: 62px;
+}
