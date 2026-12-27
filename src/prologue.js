@@ -90,6 +90,8 @@ export const PROLOGUE_SCENES = [
     caption:
       "Seattle. Rain sheets down across Elliott Bay as an unlikely conspiracy descends on the city's finest palates.",
     sfx: "chime",
+    midSfxAt: 0.19,
+    midSfx: "thunder",
     durationMs: 5600,
     buildRig() {
       const dummy = { flags: {}, inventory: [], blockIndex: 0, hasEddie: false };
@@ -577,7 +579,7 @@ export class ProloguePlayer {
     this.index = 0;
     this.active = true;
     this.game.audio?.unlock?.();
-    this.game.audio?.playTrack?.("TENSION");
+    this.game.audio?.playTrack?.("tension");
     if (typeof document !== "undefined" && document.body?.classList) {
       document.body.classList.add("cutscene-active");
     }
@@ -644,8 +646,11 @@ export class ProloguePlayer {
       this.game.engine.loadCutsceneSet(this.activeRig);
       this.activeRig.update(0, this.game.engine);
     }
+    const rainLevel = this.activeRig?.rain === "heavy" ? 0.16 : 0.05;
+    this.game.audio?.setRainLevel?.(rainLevel);
 
     const isLast = idx === PROLOGUE_SCENES.length - 1;
+    const muted = !!this.game.audio?.muted;
     const dots = PROLOGUE_SCENES.map(
       (s, i) => `<span class="pro-dot ${i <= idx ? "on" : ""}" title="${s.title}"></span>`
     ).join("");
@@ -659,6 +664,7 @@ export class ProloguePlayer {
           </div>
           <div class="prologue-dots">${dots}</div>
           <div class="cinema-controls">
+            <button type="button" class="cinema-btn" id="btn-prologue-mute" title="Toggle Sound">${muted ? "🔇" : "🔊"}</button>
             <button type="button" class="cinema-btn" id="btn-prologue-next">${isLast ? "Begin Case ▸" : "Next Cut ▸"}</button>
             <button type="button" class="prologue-skip" id="btn-prologue-skip">Skip Prologue ⏭</button>
           </div>
@@ -686,6 +692,14 @@ export class ProloguePlayer {
       </div>
     `;
 
+    const muteBtn = this.root.querySelector("#btn-prologue-mute");
+    muteBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const nowMuted = this.game.audio?.toggleMute?.();
+      muteBtn.textContent = nowMuted ? "🔇" : "🔊";
+      const hudMute = typeof document !== "undefined" ? document.getElementById("btn-mute") : null;
+      if (hudMute) hudMute.textContent = nowMuted ? "🔇" : "🔊";
+    });
     this.root.querySelector("#btn-prologue-skip")?.addEventListener("click", (e) => {
       e.stopPropagation();
       this.skip();

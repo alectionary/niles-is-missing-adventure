@@ -16,13 +16,18 @@ export const STINGER_PATHS = {
   clue: "audio/phrases/sting_clue.mp3",
 };
 
+// Tiny 1-sample silent WAV data URI used once on user gesture so iOS Safari switches
+// its hardware audio session to Media Playback (audible even if the ringer switch is muted).
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
 export function parseStkIni(text) {
   const cfg = {
     name: "UNKNOWN",
     waitMinMs: 2000,
     waitMaxMs: 5000,
     noImmediateRepeat: true,
-    volume: 0.72,
+    volume: 0.78,
     nodes: [],
   };
   let section = null;
@@ -51,7 +56,7 @@ export function parseStkIni(text) {
       else if (key === "waitminms") cfg.waitMinMs = Number(val) || 2000;
       else if (key === "waitmaxms") cfg.waitMaxMs = Number(val) || 5000;
       else if (key === "noimmediaterepeat") cfg.noImmediateRepeat = val.toLowerCase() !== "false";
-      else if (key === "volume") cfg.volume = Number(val) || 0.72;
+      else if (key === "volume") cfg.volume = Number(val) || 0.78;
     } else if (curNode) {
       if (key === "type") curNode.type = val;
       else if (key === "clip") curNode.clip = val;
@@ -70,9 +75,11 @@ export class AudioManager {
     this.sfxGain = null;
     this.rainGain = null;
     this.muted = false;
+    this.iosSessionPrimed = false;
 
     this.currentTrack = null;
     this.stkCache = new Map();
+    this.rawCache = new Map();
     this.bufCache = new Map();
     this.activeSource = null;
     this.activeGain = null;
@@ -81,25 +88,75 @@ export class AudioManager {
     this.sessionToken = 0;
   }
 
+  _primeIosPlaybackSession() {
+    if (this.iosSessionPrimed) return;
+    this.iosSessionPrimed = true;
+    try {
+      if (typeof navigator !== "undefined" && navigator.audioSession) {
+        navigator.audioSession.type = "playback";
+      }
+    } catch {
+      // ignore unsupported browsers
+    }
+    try {
+      if (typeof Audio !== "undefined") {
+        const silent = new Audio(SILENT_WAV_DATA_URI);
+        silent.setAttribute?.("playsinline", "");
+        silent.volume = 0.01;
+        silent.play?.()?.catch?.(() => {});
+      }
+    } catch {
+      // ignore headless/non-DOM environments
+    }
+  }
+
+  _playSilentWebAudioPulse() {
+    if (!this.ctx) return;
+    try {
+      const buf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 44100);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
+  }
+
   unlock() {
+    this._primeIosPlaybackSession();
+
     if (this.ctx) {
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== "running") {
+        this.ctx.resume().catch(() => {});
+        this._playSilentWebAudioPulse();
+      }
+      if (this.currentTrack && !this.activeSource && !this.nextTimer) {
+        const t = this.currentTrack;
+        this.currentTrack = null;
+        this.playTrack(t);
+      }
       return;
     }
+
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    if (this.ctx.state !== "running") {
+      this.ctx.resume().catch(() => {});
+    }
+    this._playSilentWebAudioPulse();
 
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.72;
+    this.master.gain.value = this.muted ? 0 : 0.88;
     this.master.connect(this.ctx.destination);
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.72;
+    this.musicGain.gain.value = 0.85;
     this.musicGain.connect(this.master);
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = 0.82;
+    this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.master);
 
     this._initRain();
@@ -119,7 +176,7 @@ export class AudioManager {
     let last = 0;
     for (let i = 0; i < len; i++) {
       last = (last + 0.042 * (Math.random() * 2 - 1)) / 1.042;
-      data[i] = last * 1.45;
+      data[i] = last * 1.65;
     }
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
@@ -131,7 +188,7 @@ export class AudioManager {
     filter.Q.value = 0.7;
 
     this.rainGain = this.ctx.createGain();
-    this.rainGain.gain.value = 0.05;
+    this.rainGain.gain.value = 0.06;
 
     src.connect(filter);
     filter.connect(this.rainGain);
@@ -146,28 +203,49 @@ export class AudioManager {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (!this.muted) this.unlock();
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.06);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.88, this.ctx.currentTime, 0.06);
     }
     return this.muted;
   }
 
   async _loadStk(trackName) {
-    if (this.stkCache.has(trackName)) return this.stkCache.get(trackName);
-    const url = STK_PATHS[trackName] || STK_PATHS.explore;
+    const key = String(trackName || "explore").toLowerCase();
+    if (this.stkCache.has(key)) return this.stkCache.get(key);
+    const url = STK_PATHS[key] || STK_PATHS.explore;
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`Failed loading ${url}`);
     const parsed = parseStkIni(await resp.text());
-    this.stkCache.set(trackName, parsed);
+    this.stkCache.set(key, parsed);
     return parsed;
+  }
+
+  async _fetchClipBytes(url) {
+    if (this.rawCache.has(url)) return this.rawCache.get(url);
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Failed loading audio clip ${url}`);
+    const arr = await resp.arrayBuffer();
+    this.rawCache.set(url, arr);
+    return arr;
+  }
+
+  async preloadTrack(trackName) {
+    if (typeof fetch !== "function") return;
+    try {
+      const stk = await this._loadStk(trackName);
+      const firstClip = stk.nodes[0]?.clip;
+      if (firstClip) await this._fetchClipBytes(firstClip);
+    } catch {
+      // best-effort background warmup
+    }
   }
 
   async _loadClipBuffer(url) {
     if (this.bufCache.has(url)) return this.bufCache.get(url);
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`Failed loading audio clip ${url}`);
-    const arr = await resp.arrayBuffer();
-    const decoded = await this.ctx.decodeAudioData(arr);
+    const arr = await this._fetchClipBytes(url);
+    // Slice before decodeAudioData because WebAudio detaches the passed ArrayBuffer
+    const decoded = await this.ctx.decodeAudioData(arr.slice(0));
     this.bufCache.set(url, decoded);
     return decoded;
   }
@@ -195,19 +273,27 @@ export class AudioManager {
   }
 
   async playTrack(name) {
-    if (this.currentTrack === name && (this.activeSource || this.nextTimer)) return;
-    this.currentTrack = name;
+    const key = String(name || "explore").toLowerCase();
+    if (this.currentTrack === key && (this.activeSource || this.nextTimer)) return;
+    this.currentTrack = key;
     this.sessionToken += 1;
     const token = this.sessionToken;
 
     if (!this.ctx) return;
-    this._fadeOutActive(0.7);
+    if (this.ctx.state !== "running") {
+      try {
+        await this.ctx.resume();
+      } catch {
+        // will resume on next user gesture
+      }
+    }
+    this._fadeOutActive(0.55);
 
     try {
-      const stk = await this._loadStk(name);
+      const stk = await this._loadStk(key);
       if (token !== this.sessionToken || !stk.nodes.length) return;
-      this.musicGain.gain.setTargetAtTime(stk.volume ?? 0.72, this.ctx.currentTime, 0.25);
-      this._scheduleNextPhrase(stk, token, 350);
+      this.musicGain.gain.setTargetAtTime(Math.min(1, (stk.volume ?? 0.78) * 1.1), this.ctx.currentTime, 0.2);
+      this._scheduleNextPhrase(stk, token, 0);
     } catch {
       // Silently ignore if browser blocks offline fetch
     }
@@ -228,11 +314,20 @@ export class AudioManager {
     return pool[0];
   }
 
-  _scheduleNextPhrase(stk, token, delayMs) {
+  _scheduleNextPhrase(stk, token, delayMs, retryCount = 0) {
     if (token !== this.sessionToken) return;
     if (this.nextTimer) clearTimeout(this.nextTimer);
-    this.nextTimer = setTimeout(async () => {
+
+    const startPhrase = async () => {
+      this.nextTimer = null;
       if (token !== this.sessionToken || !this.ctx) return;
+      if (this.ctx.state !== "running") {
+        try {
+          await this.ctx.resume();
+        } catch {
+          // ignore
+        }
+      }
       const node = this._pickNode(stk);
       if (!node || !node.clip) return;
       this.lastClip = node.clip;
@@ -264,13 +359,19 @@ export class AudioManager {
           }
           const span = Math.max(0, stk.waitMaxMs - stk.waitMinMs);
           const wait = stk.waitMinMs + Math.random() * span;
-          this._scheduleNextPhrase(stk, token, wait);
+          this._scheduleNextPhrase(stk, token, wait, 0);
         };
       } catch {
-        // Retry gently after wait
-        this._scheduleNextPhrase(stk, token, 3500);
+        if (token !== this.sessionToken || retryCount >= 2) return;
+        this._scheduleNextPhrase(stk, token, 3000, retryCount + 1);
       }
-    }, Math.max(50, delayMs));
+    };
+
+    if (delayMs <= 0) {
+      startPhrase();
+    } else {
+      this.nextTimer = setTimeout(startPhrase, Math.max(50, delayMs));
+    }
   }
 
   async playStinger(kind) {
@@ -281,7 +382,7 @@ export class AudioManager {
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       const g = this.ctx.createGain();
-      g.gain.value = 0.85;
+      g.gain.value = 0.9;
       src.connect(g);
       g.connect(this.master);
       src.start(this.ctx.currentTime);
@@ -307,55 +408,91 @@ export class AudioManager {
 
   sfx(kind) {
     if (!this.ctx || this.muted) return;
+    if (this.ctx.state !== "running") {
+      this.ctx.resume().catch(() => {});
+    }
+    if (kind === "timeblock" || kind === "clue") {
+      this.playStinger(kind);
+      return;
+    }
     const t = this.ctx.currentTime;
     if (kind === "click") {
-      this._tone(520, t, 0.05, "triangle", 0.12, this.sfxGain);
+      this._tone(520, t, 0.05, "triangle", 0.14, this.sfxGain);
     } else if (kind === "wheel") {
-      this._tone(420, t, 0.05, "sine", 0.1, this.sfxGain);
-      this._tone(640, t + 0.03, 0.06, "sine", 0.09, this.sfxGain);
+      this._tone(420, t, 0.05, "sine", 0.12, this.sfxGain);
+      this._tone(640, t + 0.03, 0.06, "sine", 0.11, this.sfxGain);
     } else if (kind === "cork") {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(160, t);
       osc.frequency.exponentialRampToValueAtTime(680, t + 0.07);
-      g.gain.setValueAtTime(0.24, t);
+      g.gain.setValueAtTime(0.28, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
       osc.connect(g);
       g.connect(this.sfxGain);
       osc.start(t);
       osc.stop(t + 0.1);
+    } else if (kind === "door") {
+      // Heavy mahogany apartment door shut + brass deadbolt clack
+      this._tone(110, t, 0.14, "triangle", 0.26, this.sfxGain);
+      this._tone(78, t + 0.03, 0.18, "sine", 0.24, this.sfxGain);
+      this._tone(680, t + 0.18, 0.05, "square", 0.11, this.sfxGain);
+      this._tone(420, t + 0.24, 0.07, "triangle", 0.14, this.sfxGain);
+    } else if (kind === "thunder") {
+      // Rolling rainy Seattle thunderclap
+      const len = Math.floor((this.ctx.sampleRate || 44100) * 1.4);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate || 44100);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 1.7);
+        last = (last + 0.08 * (Math.random() * 2 - 1)) / 1.08;
+        data[i] = last * env * 2.4;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 180;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.42, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.35);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.sfxGain);
+      src.start(t);
     } else if (kind === "bottle") {
-      this._tone(1180, t, 0.12, "sine", 0.14, this.sfxGain);
-      this._tone(1560, t + 0.07, 0.18, "sine", 0.12, this.sfxGain);
+      this._tone(1180, t, 0.12, "sine", 0.16, this.sfxGain);
+      this._tone(1560, t + 0.07, 0.18, "sine", 0.14, this.sfxGain);
     } else if (kind === "points") {
       [523, 659, 784, 1046].forEach((f, i) => {
-        this._tone(f, t + i * 0.06, 0.18, "triangle", 0.11, this.sfxGain);
+        this._tone(f, t + i * 0.06, 0.18, "triangle", 0.13, this.sfxGain);
       });
     } else if (kind === "bonmot") {
       [440, 554, 659, 880].forEach((f, i) => {
-        this._tone(f, t + i * 0.045, 0.22, "sawtooth", 0.06, this.sfxGain);
+        this._tone(f, t + i * 0.045, 0.22, "sawtooth", 0.07, this.sfxGain);
       });
     } else if (kind === "bark") {
-      this._tone(340, t, 0.07, "sawtooth", 0.14, this.sfxGain);
-      this._tone(490, t + 0.08, 0.09, "sawtooth", 0.12, this.sfxGain);
+      this._tone(340, t, 0.07, "sawtooth", 0.16, this.sfxGain);
+      this._tone(490, t + 0.08, 0.09, "sawtooth", 0.14, this.sfxGain);
     } else if (kind === "chime") {
       [392, 494, 587, 784].forEach((f, i) => {
-        this._tone(f, t + i * 0.11, 0.45, "sine", 0.12, this.sfxGain);
+        this._tone(f, t + i * 0.11, 0.45, "sine", 0.14, this.sfxGain);
       });
     } else if (kind === "error") {
-      this._tone(185, t, 0.16, "sawtooth", 0.12, this.sfxGain);
-      this._tone(145, t + 0.12, 0.22, "sawtooth", 0.1, this.sfxGain);
+      this._tone(185, t, 0.16, "sawtooth", 0.14, this.sfxGain);
+      this._tone(145, t + 0.12, 0.22, "sawtooth", 0.12, this.sfxGain);
     } else if (kind === "sidney") {
-      this._tone(880, t, 0.04, "square", 0.05, this.sfxGain);
-      this._tone(1174, t + 0.04, 0.05, "square", 0.05, this.sfxGain);
+      this._tone(880, t, 0.04, "square", 0.06, this.sfxGain);
+      this._tone(1174, t + 0.04, 0.05, "square", 0.06, this.sfxGain);
     } else if (kind === "airhorn") {
       // Classic KACL Gonzo Sports Show Bulldog airhorn blast: HOOONK-HONK-HOOONK!
       const blasts = [[0, 0.14], [0.17, 0.11], [0.31, 0.28]];
       for (const [off, dur] of blasts) {
-        this._tone(370, t + off, dur, "sawtooth", 0.11, this.sfxGain);
-        this._tone(466, t + off, dur, "sawtooth", 0.09, this.sfxGain);
-        this._tone(554, t + off, dur, "sawtooth", 0.07, this.sfxGain);
+        this._tone(370, t + off, dur, "sawtooth", 0.12, this.sfxGain);
+        this._tone(466, t + off, dur, "sawtooth", 0.1, this.sfxGain);
+        this._tone(554, t + off, dur, "sawtooth", 0.08, this.sfxGain);
       }
     }
   }

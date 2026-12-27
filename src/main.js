@@ -45,18 +45,18 @@ class NilesAdventureGame {
       onCameraMode: (mode) => this.ui.setCameraModeLabel(mode),
     });
 
-    // Global audio unlock on first tap/click/key (includes touchstart/click for iOS Safari)
-    const unlockOnce = () => {
+    // Global audio unlock on real user gestures (keep active until AudioContext is running for iOS Safari)
+    const unlockUntilRunning = () => {
       this.audio.unlock();
-      window.removeEventListener("pointerdown", unlockOnce);
-      window.removeEventListener("touchstart", unlockOnce);
-      window.removeEventListener("click", unlockOnce);
-      window.removeEventListener("keydown", unlockOnce);
+      if (this.audio.ctx && this.audio.ctx.state === "running") {
+        window.removeEventListener("touchend", unlockUntilRunning);
+        window.removeEventListener("click", unlockUntilRunning);
+        window.removeEventListener("keydown", unlockUntilRunning);
+      }
     };
-    window.addEventListener("pointerdown", unlockOnce, { passive: true });
-    window.addEventListener("touchstart", unlockOnce, { passive: true });
-    window.addEventListener("click", unlockOnce);
-    window.addEventListener("keydown", unlockOnce);
+    window.addEventListener("touchend", unlockUntilRunning, { passive: true });
+    window.addEventListener("click", unlockUntilRunning);
+    window.addEventListener("keydown", unlockUntilRunning);
 
     // Expose debug handle for inspection & automated QA
     window.__NILES_GAME__ = this;
@@ -68,6 +68,10 @@ class NilesAdventureGame {
     // Load Apartment behind title screen for moody rainy-Seattle 3D backdrop!
     this._mountScene("apartment");
     this.ui.updateHud();
+
+    // Warm up the opening cinematic & Day 1 .STK scripts + lead MP3s so music starts instantly on tap
+    this.audio.preloadTrack("tension");
+    this.audio.preloadTrack("explore");
 
     const loop = () => {
       this.engine.update();

@@ -79,7 +79,7 @@ describe("Gabriel Knight 3 .STK Dynamic Soundtrack System", () => {
     assert.equal(cfg.nodes[0].fadeInMs, 250);
   });
 
-  it("AudioManager honors noImmediateRepeat, mute toggling, and synthesizes all SFX cues cleanly", () => {
+  it("AudioManager honors noImmediateRepeat, mute toggling, and synthesizes all SFX cues cleanly", async () => {
     const makeParam = () => ({
       value: 1,
       setValueAtTime() {},
@@ -132,9 +132,23 @@ describe("Gabriel Knight 3 .STK Dynamic Soundtrack System", () => {
       assert.equal(am._pickNode(stk).clip, "b.mp3");
     }
 
-    // Exercise every SFX cue including Bulldog's airhorn
-    for (const sfxName of ["click", "wheel", "cork", "bottle", "points", "bonmot", "bark", "chime", "error", "sidney", "airhorn"]) {
+    // Exercise every SFX cue including Bulldog's airhorn and prologue thunder/door/stingers
+    am.bufCache.set(STINGER_PATHS.timeblock, {});
+    am.bufCache.set(STINGER_PATHS.clue, {});
+    for (const sfxName of [
+      "click", "wheel", "cork", "door", "thunder", "bottle", "points",
+      "bonmot", "bark", "chime", "error", "sidney", "airhorn", "timeblock", "clue",
+    ]) {
       am.sfx(sfxName);
     }
+
+    // Track keys should normalize uppercase names (e.g. "TENSION" -> "tension")
+    am.stkCache.set("tension", stk);
+    am.bufCache.set("a.mp3", {});
+    am.bufCache.set("b.mp3", {});
+    await am.playTrack("TENSION");
+    assert.equal(am.currentTrack, "tension");
+    am.sessionToken += 1;
+    am._fadeOutActive(0);
   });
 });

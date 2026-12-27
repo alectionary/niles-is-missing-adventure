@@ -61,7 +61,7 @@ describe("Skippable 1999 3D Machinima Opening Cinematic (Prologue)", () => {
     assert.equal(root.classList.contains("hidden"), false);
     assert.equal(root.classList.contains("cinema-mode"), true);
     assert.deepEqual(cutsceneStates, [true]);
-    assert.equal(tracks[0], "TENSION");
+    assert.equal(tracks[0], "tension");
     assert.match(root.innerHTML, /Rain Over Elliott Bay/);
     assert.match(root.innerHTML, /cinema-bar-top/);
 
