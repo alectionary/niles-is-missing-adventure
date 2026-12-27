@@ -2,8 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { makeBoxCollider, pointInsideAnyCollider } from "../src/collision.js";
-import { PROLOGUE_SCENES, ProloguePlayer, evaluateShotPoses } from "../src/prologue.js";
+import { PROLOGUE_PAGES, PROLOGUE_SCENES, ProloguePlayer } from "../src/prologue.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -20,108 +19,92 @@ function makeFakeElement() {
     querySelector(sel) {
       return {
         textContent: "",
+        scrollTop: 0,
         style: {},
         classList: { add() {}, remove() {} },
         addEventListener(ev, fn) { listeners.set(`${sel}:${ev}`, fn); },
       };
     },
+    querySelectorAll() {
+      return [];
+    },
     _listeners: listeners,
   };
 }
 
-function extractStaticCollidersForScene(sceneId) {
-  const fnNameMap = {
-    needle: "buildNeedle",
-    pike: "buildPike",
-    apartment: "buildApartment",
-    lobby: "buildLobby",
-    niles_cell: "buildNilesCell",
-  };
-  const fnName = fnNameMap[sceneId];
-  assert.ok(fnName, `Unknown prologue sceneId: ${sceneId}`);
+describe("Skippable 1999 Gabriel Knight 3 Painted Graphic Novel Prologue", () => {
+  it("defines 3 graphic novel pages with 9 bundled painted JPEG panels on disk", () => {
+    assert.equal(PROLOGUE_PAGES.length, 3);
+    assert.equal(PROLOGUE_SCENES, PROLOGUE_PAGES);
 
-  const scenesSrc = fs.readFileSync(path.join(ROOT, "src", "scenes.js"), "utf8");
-  const start = scenesSrc.indexOf(`function ${fnName}(`);
-  assert.ok(start >= 0, `Missing ${fnName} in src/scenes.js`);
-  const nextFn = scenesSrc.indexOf("\nfunction build", start + 10);
-  const body = nextFn >= 0 ? scenesSrc.slice(start, nextFn) : scenesSrc.slice(start);
+    let panelCount = 0;
+    const seenImages = new Set();
 
-  // Exclude daytime NPC colliders hidden during the midnight prologue (pike_daphne, ndl_martin)
-  const hiddenDuringPrologue = new Set(["pike_daphne", "ndl_martin"]);
-  const colliders = [];
-  for (const m of body.matchAll(/makeBoxCollider\("([^"]+)",\s*([-\d.]+),\s*([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)/g)) {
-    if (hiddenDuringPrologue.has(m[1])) continue;
-    colliders.push(makeBoxCollider(m[1], Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])));
-  }
-  return colliders;
-}
+    for (const [idx, page] of PROLOGUE_PAGES.entries()) {
+      assert.equal(page.pageNumber, idx + 1);
+      assert.ok(page.id && page.header && page.title, `Page ${idx + 1} has metadata`);
+      assert.ok(["wide-top", "wide-bottom"].includes(page.layout), `Page ${idx + 1} uses valid grid layout`);
+      assert.equal(page.panels.length, 3, `Page ${idx + 1} has 3 painted panels`);
 
-describe("Skippable 1999 3D Machinima + Graphic Novel Opening Cinematic (Prologue)", () => {
-  it("defines 6 complete 3D shots with graphic novel caption cells / word balloons", () => {
-    assert.equal(PROLOGUE_SCENES.length, 6);
-    for (const sc of PROLOGUE_SCENES) {
-      assert.ok(sc.id, "shot has id");
-      assert.ok(sc.sceneId, `${sc.id} targets a 3D set`);
-      assert.ok(sc.title, `${sc.id} has title`);
-      assert.equal(typeof sc.buildRig, "function", `${sc.id} builds a live 3D cutscene rig`);
-      assert.ok(Array.isArray(sc.panels) && sc.panels.length >= 1, `${sc.id} defines graphic novel panels`);
-      assert.ok(sc.durationMs >= 5000, `${sc.id} has comfortable reading duration`);
+      for (const panel of page.panels) {
+        panelCount += 1;
+        assert.ok(panel.id && panel.image && panel.alt, `Panel ${panel.id} has id/image/alt`);
+        assert.ok(!seenImages.has(panel.image), `Panel image ${panel.image} is unique`);
+        seenImages.add(panel.image);
+
+        const imgPath = path.join(ROOT, panel.image);
+        assert.ok(fs.existsSync(imgPath), `Bundled artwork exists: ${panel.image}`);
+        const buf = fs.readFileSync(imgPath);
+        assert.ok(buf.length > 25_000, `${panel.image} is a non-trivial painted illustration (${buf.length} bytes)`);
+        assert.equal(buf[0], 0xff, `${panel.image} starts with JPEG SOI header`);
+        assert.equal(buf[1], 0xd8, `${panel.image} starts with JPEG SOI header`);
+      }
     }
+
+    assert.equal(panelCount, 9);
   });
 
-  it("audits EVERY actor position across all 6 prologue shots against static scene colliders AND actor-to-actor spacing", () => {
-    for (const sc of PROLOGUE_SCENES) {
-      const colliders = extractStaticCollidersForScene(sc.sceneId);
-      assert.ok(colliders.length >= 2, `${sc.id} (${sc.sceneId}) has static colliders to audit against`);
+  it("uses delicate oval speech bubbles and understated narration with ZERO superhero SFX stickers", () => {
+    const bannedSfxPattern = /\b(KER-BOOM|KRACK-OOM|TWANG|POP!|CLACK!|POW!|BAM!)\b/i;
+    let totalBubbles = 0;
+    let totalCaptions = 0;
 
-      for (let step = 0; step <= 20; step++) {
-        const p = step / 20;
-        const poses = evaluateShotPoses(sc.id, p);
-        const entries = Object.entries(poses);
-        assert.ok(entries.length >= 1, `${sc.id} has animated actors at p=${p}`);
-
-        for (const [actorName, pose] of entries) {
-          const radius = actorName === "eddie" ? 0.2 : 0.3;
-          const hit = pointInsideAnyCollider(pose.x, pose.z, radius, colliders);
-          assert.equal(
-            hit,
-            null,
-            `Prologue collision! Shot "${sc.id}" at p=${p.toFixed(2)}: actor "${actorName}" at (${pose.x.toFixed(2)}, ${pose.z.toFixed(2)}) hit collider "${hit?.id}"`
-          );
+    for (const page of PROLOGUE_PAGES) {
+      for (const panel of page.panels) {
+        for (const cap of panel.captions || []) {
+          totalCaptions += 1;
+          assert.ok(cap.text && cap.style, `Caption ${cap.id} has text and positioning`);
+          assert.doesNotMatch(cap.text, bannedSfxPattern, `No superhero SFX text in ${cap.id}`);
         }
-
-        // Also ensure no two actors ever walk inside each other during any shot
-        for (let i = 0; i < entries.length; i++) {
-          for (let j = i + 1; j < entries.length; j++) {
-            const [nameA, a] = entries[i];
-            const [nameB, b] = entries[j];
-            const sep = Math.hypot(a.x - b.x, a.z - b.z);
-            assert.ok(
-              sep >= 0.55,
-              `Actor overlap in "${sc.id}" at p=${p.toFixed(2)}: "${nameA}" & "${nameB}" are only ${sep.toFixed(2)}m apart`
-            );
-          }
+        for (const bub of panel.bubbles || []) {
+          totalBubbles += 1;
+          assert.ok(bub.text && bub.style && bub.speaker, `Bubble ${bub.id} has text, speaker, and style`);
+          assert.ok(
+            ["down-center", "down-left", "down-right", "up-center", "up-left", "left"].includes(bub.tail),
+            `Bubble ${bub.id} uses a supported seamless SVG tail direction`
+          );
+          assert.doesNotMatch(bub.text, bannedSfxPattern, `No superhero SFX text in ${bub.id}`);
         }
       }
     }
+
+    assert.ok(totalBubbles >= 9, "All key dialogue beats are delivered via oval speech bubbles");
+    assert.ok(totalCaptions >= 5, "Story time/location transitions use understated narration strips");
   });
 
-  it("engages Engine3D cutscene mode, renders graphic novel word balloons, supports Pause and instant Skip", () => {
+  it("renders painted paper pages, turns pages forward/backward, and skips cleanly", () => {
     const root = makeFakeElement();
     const sfxPlayed = [];
     const tracks = [];
-    const cutsceneStates = [];
+    let rainSet = null;
 
     const game = {
       audio: {
+        muted: false,
         unlock() {},
         playTrack(t) { tracks.push(t); },
         sfx(s) { sfxPlayed.push(s); },
-        setRainLevel() {},
-      },
-      engine: {
-        setCutsceneMode(active) { cutsceneStates.push(active); },
-        resize() {},
+        setRainLevel(lvl) { rainSet = lvl; },
       },
     };
 
@@ -130,37 +113,46 @@ describe("Skippable 1999 3D Machinima + Graphic Novel Opening Cinematic (Prologu
 
     player.play(() => { finished += 1; });
     assert.equal(player.active, true);
+    assert.equal(player.index, 0);
     assert.equal(root.classList.contains("hidden"), false);
-    assert.equal(root.classList.contains("cinema-mode"), true);
-    assert.deepEqual(cutsceneStates, [true]);
+    assert.equal(root.classList.contains("gn-reader-mode"), true);
     assert.equal(tracks[0], "tension");
-    assert.match(root.innerHTML, /gn-caption/);
-    assert.match(root.innerHTML, /Rain Over Elliott Bay/);
+    assert.equal(rainSet, 0.08);
+    assert.match(root.innerHTML, /gn-paper-sheet/);
+    assert.match(root.innerHTML, /p1_skyline\.jpg/);
+    assert.match(root.innerHTML, /gn-oval/);
+    assert.doesNotMatch(root.innerHTML, /gn-sfx/);
 
-    // Pause / Resume works cleanly
-    player.togglePause();
-    assert.equal(player.paused, true);
-    player.togglePause();
-    assert.equal(player.paused, false);
-
-    // Advance to Shot 2 (Abduction) and confirm graphic novel speech balloons render
+    // Page 2
     player.next();
     assert.equal(player.index, 1);
-    assert.match(root.innerHTML, /gn-balloon/);
-    assert.match(root.innerHTML, /NILES CRANE/);
-    assert.match(root.innerHTML, /HEAD SOMMELIER/);
+    assert.match(root.innerHTML, /p2_breakin\.jpg/);
+    assert.match(root.innerHTML, /p2_eddie_key\.jpg/);
+    assert.ok(sfxPlayed.includes("door"));
 
-    // Mid-shot tick triggers mid-shot cork SFX cleanly
-    player._tick3D(4.2);
-    assert.ok(sfxPlayed.includes("cork"));
+    // Back to Page 1
+    player.prev();
+    assert.equal(player.index, 0);
+    assert.match(root.innerHTML, /p1_confrontation\.jpg/);
 
-    // Skip instantly exits cutscene mode and invokes completion callback once
-    player.skip();
+    // Jump straight to Page 3
+    player.goToPage(2);
+    assert.equal(player.index, 2);
+    assert.match(root.innerHTML, /p3_morning_frasier\.jpg/);
+    assert.match(root.innerHTML, /Begin Investigation/);
+    assert.ok(sfxPlayed.includes("timeblock"));
+
+    // Next on final page finishes cleanly
+    player.next();
     assert.equal(player.active, false);
     assert.equal(root.classList.contains("hidden"), true);
-    assert.equal(root.classList.contains("cinema-mode"), false);
-    assert.deepEqual(cutsceneStates, [true, false]);
+    assert.equal(root.classList.contains("gn-reader-mode"), false);
     assert.equal(finished, 1);
-    assert.equal(player.timer, null);
+
+    // Replay + instant Skip works too
+    player.play(() => { finished += 1; });
+    player.skip();
+    assert.equal(player.active, false);
+    assert.equal(finished, 2);
   });
 });
