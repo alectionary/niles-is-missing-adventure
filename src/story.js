@@ -137,10 +137,10 @@ export function handleInteraction(game, hotspot, verb) {
         game.say([
           L("frasier", "A cheap wine cork jammed right into my Steinway strings—and a ransom note!"),
           L("frasier", "'Eight cases, or the fancy one gets it. — The Cork Crew.'"),
-          L("frasier", "They split an infinitive AND an oxidized Bordeaux on the margin. Niles will be incandescent!"),
+          L("frasier", "Written in cheap fountain pen—and an oxidized Bordeaux ring right across my satin mahogany! Niles will be incandescent!"),
         ]);
       } else {
-        game.say([L("frasier", "My Steinway still smells faintly of cork dust and bad grammar. I already pocketed the cork and ransom note.")]);
+        game.say([L("frasier", "My Steinway still smells faintly of cork dust and cheap Merlot. I already pocketed the cork and ransom note.")]);
       }
       return;
     }

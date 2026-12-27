@@ -21,29 +21,36 @@ export function clampCameraState(cam, bounds) {
 }
 
 /**
- * Applies one smooth mouse-drag delta (dx, dy in screen pixels) using GK3 Glide Camera rules.
+ * Applies one smooth drag delta (dx, dy in screen pixels) using GK3 Glide Camera rules.
+ * Desktop mouse uses authentic 1999 GK3 steering; touchscreens pass { naturalTouch: true }
+ * so the 3D scene pans/glides naturally with the user's finger (iOS direct-manipulation feel).
  * @param {{ x: number, y: number, z: number, yaw: number, pitch: number }} cam
  * @param {number} dx - screen X delta (+ = right, - = left)
  * @param {number} dy - screen Y delta (+ = down, - = up)
  * @param {"glide"|"tilt_strafe"} dragMode
  * @param {{ minX: number, maxX: number, minZ: number, maxZ: number, maxY?: number }} bounds
+ * @param {{ naturalTouch?: boolean }} [options]
  */
-export function applyGk3CameraDrag(cam, dx, dy, dragMode, bounds) {
+export function applyGk3CameraDrag(cam, dx, dy, dragMode, bounds, options) {
+  const sign = options?.naturalTouch ? -1 : 1;
+  const effDx = dx * sign;
+  const effDy = dy * sign;
+
   const fwdX = -Math.sin(cam.yaw);
   const fwdZ = -Math.cos(cam.yaw);
   const rightX = Math.cos(cam.yaw);
   const rightZ = -Math.sin(cam.yaw);
 
   if (dragMode === "tilt_strafe") {
-    // Right-drag / Shift-drag: strafe left/right + tilt pitch up (dy<0) / down (dy>0)
-    const strafe = dx * 0.014;
+    // Right-drag / Shift-drag / 2-finger touch: strafe horizontally + tilt pitch vertically
+    const strafe = effDx * 0.014;
     cam.x += rightX * strafe;
     cam.z += rightZ * strafe;
-    cam.pitch -= dy * 0.0044;
+    cam.pitch -= effDy * 0.0044;
   } else {
-    // Primary GK3 Left-drag Glide: turn left/right + glide forward (dy<0) / backward (dy>0)
-    cam.yaw -= dx * 0.0046;
-    const glide = -dy * 0.017;
+    // Primary Glide: turn yaw horizontally + glide forward/backward vertically
+    cam.yaw -= effDx * 0.0046;
+    const glide = -effDy * 0.017;
     cam.x += fwdX * glide;
     cam.z += fwdZ * glide;
   }

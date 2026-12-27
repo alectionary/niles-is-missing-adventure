@@ -80,6 +80,13 @@ describe("Skippable 1999 Gabriel Knight 3 Auto-Playing Painted Graphic Novel Cin
 
     assert.ok(totalBubbles >= 9, "All dialogue beats are delivered via timed oval speech bubbles");
     assert.ok(totalCaptions >= 6, "Time and location transitions use understated narration strips");
+
+    const allPrologueText = PROLOGUE_SCENES.flatMap((sc) => [
+      ...(sc.captions || []).map((c) => c.text),
+      ...(sc.bubbles || []).map((b) => b.text),
+    ]).join(" ");
+    const infMatches = allPrologueText.match(/infinitive/gi) || [];
+    assert.equal(infMatches.length, 1, "Split-infinitive punchline should appear only once in the prologue");
   });
 
   it("auto-plays with scheduled timers, supports Pause/Resume, scene jumps, and clean Skip", () => {

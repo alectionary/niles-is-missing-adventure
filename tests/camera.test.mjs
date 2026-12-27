@@ -80,4 +80,22 @@ describe("Authentic 1999 Gabriel Knight 3 Glide Camera", () => {
     applyGk3PinchGlide(cam, 9999, bounds);
     assert.equal(cam.z, bounds.minZ);
   });
+
+  it("uses iOS natural touch direction ({ naturalTouch: true }) so scene follows finger on iPhone without changing desktop mouse", () => {
+    const cam = { x: 0, y: 2.5, z: 2.0, yaw: 0, pitch: -0.2 };
+    // Swipe finger LEFT (dx = -100) => scene moves left with finger => camera turns right (-yaw)
+    applyGk3CameraDrag(cam, -100, 0, "glide", bounds, { naturalTouch: true });
+    assert.ok(cam.yaw < 0, `Expected right turn (-yaw) when swiping finger left, got yaw=${cam.yaw}`);
+
+    // Pull finger DOWN (dy = +80) => pulls scene closer => camera glides forward (-z)
+    const cam2 = { x: 0, y: 2.5, z: 2.0, yaw: 0, pitch: -0.2 };
+    applyGk3CameraDrag(cam2, 0, 80, "glide", bounds, { naturalTouch: true });
+    assert.ok(cam2.z < 2.0, `Expected forward glide (-z) when pulling finger down, got z=${cam2.z}`);
+
+    // 2-finger drag RIGHT (+dx) & DOWN (+dy) => scene moves right & down with fingers (camera strafes -x and tilts pitch up)
+    const cam3 = { x: 0, y: 2.5, z: 2.0, yaw: 0, pitch: -0.2 };
+    applyGk3CameraDrag(cam3, 60, 50, "tilt_strafe", bounds, { naturalTouch: true });
+    assert.ok(cam3.x < 0, `Expected strafe left (-x) when 2-finger dragging right, got x=${cam3.x}`);
+    assert.ok(cam3.pitch > -0.2, `Expected pitch up (+pitch) when 2-finger dragging down, got pitch=${cam3.pitch}`);
+  });
 });

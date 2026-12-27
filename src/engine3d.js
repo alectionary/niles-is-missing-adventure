@@ -152,7 +152,8 @@ export class Engine3D {
           const cam = { x: this.camPos.x, y: this.camPos.y, z: this.camPos.z, yaw: this.camYaw, pitch: this.camPitch };
           const cdx = center.x - this.pinchLastCenter.x;
           const cdy = center.y - this.pinchLastCenter.y;
-          applyGk3CameraDrag(cam, cdx, cdy, "tilt_strafe", this.bounds);
+          const isTouch = [...this.activePointers.values()].some((p) => p.type === "touch");
+          applyGk3CameraDrag(cam, cdx, cdy, "tilt_strafe", this.bounds, { naturalTouch: isTouch });
           applyGk3PinchGlide(cam, dist - this.pinchLastDist, this.bounds);
           resolveCameraColliders(cam, 0.28, this.colliders);
           clampCameraState(cam, this.bounds);
@@ -186,7 +187,9 @@ export class Engine3D {
             yaw: this.camYaw,
             pitch: this.camPitch,
           };
-          applyGk3CameraDrag(cam, dx, dy, dragMode, this.bounds);
+          applyGk3CameraDrag(cam, dx, dy, dragMode, this.bounds, {
+            naturalTouch: this.dragPointerType === "touch",
+          });
           resolveCameraColliders(cam, 0.28, this.colliders);
           clampCameraState(cam, this.bounds);
           this.camPos.set(cam.x, cam.y, cam.z);
