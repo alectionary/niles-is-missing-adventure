@@ -12,6 +12,10 @@ function createHarness(choiceStrategy = () => 0) {
     endingShown: false,
     lastLines: [],
     lastChoices: null,
+    stagedEncounters: [],
+    stageEncounter(opts) {
+      this.stagedEncounters.push({ scene: this.state.scene, blockIndex: this.state.blockIndex, ...opts });
+    },
     say(lines, onDone, choices) {
       this.lastLines = lines;
       this.lastChoices = choices || null;
@@ -241,6 +245,9 @@ describe("3-Day Story Progression & Endings", () => {
     assert.equal(game.state.bottles, 24, "All mandatory (13) + optional (11) bottles = 24");
     assert.equal(game.state.score, 500);
     assert.equal(game.state.palate, 100);
+    assert.equal(game.stagedEncounters.length, 7, "All 7 doorway/ambush encounters visibly stage 3D actors & camera framing");
+    const spawnedActorCount = game.stagedEncounters.reduce((sum, e) => sum + (e.actors?.length || 0), 0);
+    assert.equal(spawnedActorCount, 6, "Apartment, Lobby, Cafe, KACL (2 thugs), and Pike Place spawn 6 visible encounter actors");
     const thiefLine = game.lastLines.find((l) => l.speaker === "thief");
     assert.match(thiefLine.text, /PAY you to remove him/i);
   });

@@ -278,6 +278,10 @@ class NilesAdventureGame {
     }, choices);
   }
 
+  stageEncounter(opts) {
+    this.engine.stageEncounter?.(opts);
+  }
+
   addItem(itemId) {
     if (!this.state.inventory.includes(itemId)) {
       this.state.inventory.push(itemId);

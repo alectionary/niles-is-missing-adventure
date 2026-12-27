@@ -499,6 +499,55 @@ export class Engine3D {
     if (npc?.userData?.rig) npc.userData.rig.talking = true;
   }
 
+  stageEncounter({
+    doorHotspot = null,
+    actors = [],
+    protagonistPos = null,
+    protagonistRot = null,
+    camPos = null,
+    camLook = null,
+  } = {}) {
+    if (doorHotspot?.object?.userData?.openDoor) {
+      doorHotspot.object.userData.openDoor();
+    }
+    if (this.sceneGroup) {
+      for (const spec of actors) {
+        let mesh = this.npcs.get(spec.id);
+        if (!mesh) {
+          mesh = createCharacter(spec.kind || "thug");
+          this.sceneGroup.add(mesh);
+          this.npcs.set(spec.id, mesh);
+        }
+        mesh.visible = true;
+        mesh.position.set(spec.pos[0], spec.pos[1] ?? 0, spec.pos[2]);
+        mesh.rotation.y = spec.rotY ?? 0;
+      }
+    }
+    if (protagonistPos && this.protagonist) {
+      const safe = resolveCircleColliders(
+        { x: protagonistPos[0], z: protagonistPos[1] },
+        0.34,
+        this.colliders,
+        this.bounds
+      );
+      this.protagonist.position.set(safe.x, 0, safe.z);
+      if (protagonistRot != null) this.protagonist.rotation.y = protagonistRot;
+      if (this.eddie) {
+        const safeEd = resolveCircleColliders(
+          { x: safe.x - 0.55, z: safe.z + 0.65 },
+          0.24,
+          this.colliders,
+          this.bounds
+        );
+        this.eddie.position.set(safeEd.x, 0, safeEd.z);
+        if (protagonistRot != null) this.eddie.rotation.y = protagonistRot;
+      }
+    }
+    if (camPos && camLook) {
+      this.applyCameraPreset(camPos, camLook);
+    }
+  }
+
   walkProtagonistTo(x, z, onDone) {
     const safe = resolveCircleColliders({ x, z }, 0.34, this.colliders, this.bounds);
     this.walkTarget = new THREE.Vector3(safe.x, 0, safe.z);

@@ -291,13 +291,27 @@ function makeDoor(group, x, z, rotY, color = 0x4b2a17, brass = true) {
   const dg = new THREE.Group();
   dg.position.set(x, 0, z);
   dg.rotation.y = rotY;
-  addBox(dg, 1.35, 2.55, 0.14, stdMat({ color: 0x2c170b }), 0, 1.28, 0);
-  addBox(dg, 1.15, 2.4, 0.16, stdMat({ color }), 0, 1.22, 0.02);
+  // Door jamb & outer casing
+  addBox(dg, 1.38, 2.58, 0.14, stdMat({ color: 0x2c170b }), 0, 1.29, 0);
+  // Dim hallway threshold backing revealed when the hinged door swings open
+  addBox(dg, 1.14, 2.38, 0.04, stdMat({ color: 0x16100c, emissive: 0x1d130b, emissiveIntensity: 0.45, roughness: 0.95 }), 0, 1.21, 0.05, false);
+
+  // Hinged door leaf pivoted along its local -X edge so negative rotY swings inward into the room
+  const hinge = new THREE.Group();
+  hinge.position.set(-0.575, 0, 0.08);
+  addBox(hinge, 1.15, 2.4, 0.1, stdMat({ color }), 0.575, 1.21, 0.01);
   if (brass) {
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), stdMat({ color: 0xd9b35c, metalness: 0.7, roughness: 0.3 }));
-    knob.position.set(0.42, 1.1, 0.13);
-    dg.add(knob);
+    knob.position.set(0.995, 1.1, 0.09);
+    hinge.add(knob);
   }
+  dg.add(hinge);
+  dg.userData.hinge = hinge;
+  dg.userData.isOpen = false;
+  dg.userData.openDoor = () => {
+    hinge.rotation.y = -1.22;
+    dg.userData.isOpen = true;
+  };
   group.add(dg);
   return dg;
 }

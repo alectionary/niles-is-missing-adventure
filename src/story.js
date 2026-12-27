@@ -210,9 +210,18 @@ export function handleInteraction(game, hotspot, verb) {
       game.say([L("frasier", "The hall is already clear. Use the Travel Map to move between Seattle locations.")]);
       return;
     }
+    game.audio.sfx("door");
+    game.stageEncounter?.({
+      doorHotspot: hotspot,
+      actors: [{ id: "thief", kind: "thug", pos: [5.12, 0, -0.24], rotY: -Math.PI / 2 }],
+      protagonistPos: [3.7, -0.4],
+      protagonistRot: Math.PI / 2,
+      camPos: [1.8, 2.15, 2.05],
+      camLook: [4.55, 1.32, -0.4],
+    });
     game.say(
       [
-        L("frasier", "Martin's damp key turns! The hallway smells of cheap Merlot and regrettable life choices."),
+        L("frasier", "Martin's damp key turns and the door swings wide—blocking the hallway threshold is a Cork Crew thug reeking of cheap Merlot!"),
         L("thief", "Hey! The Broker said keep the radio doctor indoors! Drop your briefcase, pal!"),
       ],
       null,
@@ -376,9 +385,18 @@ export function handleInteraction(game, hotspot, verb) {
       game.say([L("frasier", "The van already sped off toward Café Nervosa.")]);
       return;
     }
+    game.audio.sfx("door");
+    game.stageEncounter?.({
+      doorHotspot: hotspot,
+      actors: [{ id: "sommelier", kind: "head_sommelier", pos: [5.45, 0, 0.96], rotY: -Math.PI / 2 }],
+      protagonistPos: [4.0, 0.8],
+      protagonistRot: Math.PI / 2,
+      camPos: [1.9, 2.15, 2.85],
+      camLook: [4.75, 1.32, 0.8],
+    });
     game.say(
       [
-        L("frasier", "The pass beeps. Somewhere out in the rain, a rogue sommelier cracks his knuckles!"),
+        L("frasier", "The pass beeps and the heavy dock door swings open—a rogue sommelier steps straight into the doorway!"),
         L("sommelier", "Step back, Dr. Crane! I've got a pressurized Pinot Grigio cork aimed right at your bespoke lapels!"),
       ],
       null,
@@ -511,11 +529,20 @@ export function handleInteraction(game, hotspot, verb) {
     st.flags.b3_done = true;
     game.addBottles(1);
     game.addPoints(20, "b3_done_pts");
+    game.audio.sfx("door");
+    game.stageEncounter?.({
+      doorHotspot: hotspot,
+      actors: [{ id: "thief", kind: "thug", pos: [5.1, 0, 1.16], rotY: -Math.PI / 2 }],
+      protagonistPos: [3.7, 1.0],
+      protagonistRot: Math.PI / 2,
+      camPos: [1.85, 2.1, 2.95],
+      camLook: [4.5, 1.3, 1.0],
+    });
     game.audio.sfx("bonmot");
     game.say([
       L("thief", "Hey! No live radio diagnoses, Doc!"),
       L("frasier", "Your entire criminal persona is an unexamined midlife crisis in millinery form!"),
-      L("narrator", "Stunned by Frasier's unsolicited psychotherapy on the rainy sidewalk, the thug drops a vintage bottle and bolts! (+1 Ransom Bottle)."),
+      L("narrator", "Stunned by Frasier's unsolicited psychotherapy in the open café doorway, the thug drops a vintage bottle and bolts! (+1 Ransom Bottle)."),
     ], () => game.advanceBlock());
     return;
   }
@@ -715,6 +742,16 @@ export function handleInteraction(game, hotspot, verb) {
               game.addPoints(30, "b5_done_pts");
               game.addNote("Baited the Cork Crew live on KACL 780 AM! They smashed through the glass—Roz blasted feedback and we headed for Pike Place Market.");
               game.audio.sfx("bonmot");
+              game.stageEncounter?.({
+                actors: [
+                  { id: "thief", kind: "thug", pos: [0.95, 0, 1.45], rotY: -Math.PI / 2 },
+                  { id: "thug_2", kind: "thug", pos: [1.15, 0, 2.35], rotY: -Math.PI / 2 },
+                ],
+                protagonistPos: [-0.85, 0.55],
+                protagonistRot: Math.PI / 2,
+                camPos: [-3.1, 2.25, 3.1],
+                camLook: [0.55, 1.3, 1.1],
+              });
               game.say([
                 L("frasier", "Seattle, I'm listening—and if you are holding my brother, your palate is an unmistakable cry for help!"),
                 L("roz", "That'll do! Because two cork hats just came straight through the studio glass!"),
@@ -832,6 +869,15 @@ export function handleInteraction(game, hotspot, verb) {
     st.flags.b6_done = true;
     game.addBottles(1);
     game.addPoints(20, "b6_done_pts");
+    game.audio.sfx("door");
+    game.stageEncounter?.({
+      doorHotspot: hotspot,
+      actors: [{ id: "thief", kind: "thug", pos: [5.65, 0, 0.96], rotY: -Math.PI / 2 }],
+      protagonistPos: [4.25, 0.8],
+      protagonistRot: Math.PI / 2,
+      camPos: [2.1, 2.25, 3.0],
+      camLook: [4.95, 1.3, 0.8],
+    });
     game.audio.sfx("cork");
     game.say([
       L("thief", "Whoa—what's in that canvas bag, Doc?! Bricklayer's rutabagas?!"),
@@ -947,10 +993,15 @@ export function handleInteraction(game, hotspot, verb) {
     if (!st.flags.b7_rack_open) {
       st.flags.b7_rack_open = true;
       game.audio.sfx("cork");
+      game.reloadCurrentScene();
+      game.stageEncounter?.({
+        camPos: [0.2, 2.15, 0.4],
+        camLook: [2.9, 1.32, -2.5],
+      });
       game.say([
         L("frasier", "The 1982 Bordeaux rack swings open with a dignified groan!"),
         L("head_sommelier", "(Bows deeply, adjusts his cork crown, and draws a gleaming red crowbar.) Welcome to the private cellar, Dr. Crane!"),
-      ], () => game.reloadCurrentScene());
+      ]);
       return;
     }
     game.say([L("frasier", "The 1982 rack is already swung wide open. Deal with the Head Sommelier!")]);
@@ -1060,8 +1111,17 @@ export function handleInteraction(game, hotspot, verb) {
         L("martin", "Pier 54, huh? Listen—I'm not giving advice, but when the big guy in the admiral cork hat telegraphs a charge, don't stand there correcting his grammar. Step aside!"),
         L("martin", "Use your Bon Mot when the wind's at your back. And quit calling me from every floor."),
         L("frasier", "Thank you, Dad. That is the least humiliating advice I've received all week."),
-        L("cork_captain", "(Steps out of the elevator into the howling Seattle rain!) Going down, Dr. Crane?! Not on my deck!"),
-      ], () => game.reloadCurrentScene());
+      ], () => {
+        game.reloadCurrentScene();
+        game.audio.sfx("door");
+        game.stageEncounter?.({
+          camPos: [-1.4, 2.2, 3.5],
+          camLook: [1.4, 1.35, 1.8],
+        });
+        game.say([
+          L("cork_captain", "(Steps out of the elevator into the howling Seattle rain!) Going down, Dr. Crane?! Not on my deck!"),
+        ]);
+      });
     } else {
       game.say([L("martin", "Handle Cork Captain by the elevator! I'll keep the view—somebody should.")]);
     }

@@ -28,7 +28,7 @@ const SPEAKER_META = {
   monger: { name: "Pike Place Fishmonger", badge: "PP", color: "#3b5875" },
   maitre: { name: "Le Cigare Maître d'", badge: "LC", color: "#381c22" },
   guard: { name: "Cork Crew Guard", badge: "CC", color: "#4a322d" },
-  thief: { name: "Traumatized Kidnapper", badge: "CC", color: "#4a322d" },
+  thief: { name: "Cork Crew Kidnapper", badge: "CC", color: "#4a322d" },
   head_sommelier: { name: "Head Sommelier", badge: "HS", color: "#611724" },
   cork_captain: { name: "Cork Captain", badge: "CP", color: "#2c3f57" },
   broker: { name: "The Broker", badge: "TB", color: "#6e1626" },
