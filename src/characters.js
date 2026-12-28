@@ -12,7 +12,8 @@ function mat(color, roughness = 0.76, metalness = 0.06) {
   });
 }
 
-function makeFaceTexture(skinHex, eyeColor = "#1a1410", beard = false, moustache = false, glasses = false) {
+function makeFaceTexture(skinHex, eyeColor = "#1a1410", beard = false, moustache = false, glasses = false, feminine = false) {
+  if (typeof document === "undefined") return null;
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 128;
@@ -21,80 +22,87 @@ function makeFaceTexture(skinHex, eyeColor = "#1a1410", beard = false, moustache
   ctx.fillRect(0, 0, 128, 128);
 
   // Subtle 1999 hand-painted facial shading (cheeks, brow sockets, chin)
-  ctx.fillStyle = "rgba(70,35,20,0.14)";
-  ctx.fillRect(0, 102, 128, 26);
-  ctx.fillStyle = "rgba(85,48,30,0.12)";
+  ctx.fillStyle = "rgba(70,35,20,0.12)";
+  ctx.fillRect(0, 108, 128, 20);
+  ctx.fillStyle = "rgba(85,48,30,0.11)";
   ctx.beginPath();
-  ctx.ellipse(42, 54, 14, 10, 0, 0, Math.PI * 2);
-  ctx.ellipse(86, 54, 14, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(42, 50, 13, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(86, 50, 13, 9, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(185,82,68,0.14)";
+  ctx.fillStyle = feminine ? "rgba(195,78,72,0.18)" : "rgba(185,82,68,0.12)";
   ctx.beginPath();
-  ctx.ellipse(28, 72, 12, 8, 0, 0, Math.PI * 2);
-  ctx.ellipse(100, 72, 12, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(28, 70, 12, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(100, 70, 12, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Expressive eyebrows
-  ctx.strokeStyle = "#3c2818";
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = feminine ? "#4a271a" : "#3c2818";
+  ctx.lineWidth = feminine ? 3.2 : 4;
   ctx.beginPath();
-  ctx.moveTo(28, 42);
-  ctx.quadraticCurveTo(42, 36, 55, 42);
-  ctx.moveTo(73, 42);
-  ctx.quadraticCurveTo(86, 36, 100, 42);
+  ctx.moveTo(27, 36);
+  ctx.quadraticCurveTo(42, 29, 55, 36);
+  ctx.moveTo(73, 36);
+  ctx.quadraticCurveTo(86, 29, 101, 36);
   ctx.stroke();
 
   // Almond eyes + iris + catchlight
   for (const cx of [42, 86]) {
-    ctx.fillStyle = "#f5f0e8";
+    ctx.fillStyle = "#f7f2ea";
     ctx.beginPath();
-    ctx.ellipse(cx, 54, 10, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, 50, 10.5, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = eyeColor;
     ctx.beginPath();
-    ctx.arc(cx, 54, 4.5, 0, Math.PI * 2);
+    ctx.arc(cx, 50, 4.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(cx - 2, 51, 2, 2);
+    ctx.fillRect(cx - 2, 47, 2.2, 2.2);
+    if (feminine) {
+      ctx.strokeStyle = "#261612";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, 49, 11, 6.5, 0, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    }
   }
 
   if (glasses) {
     ctx.strokeStyle = "#c8a34f";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(42, 54, 14, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(42, 50, 14, 10, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(86, 54, 14, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(86, 50, 14, 10, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(56, 53);
-    ctx.lineTo(72, 53);
+    ctx.moveTo(56, 49);
+    ctx.lineTo(72, 49);
     ctx.stroke();
   }
 
   // Nose shadow & philtrum
-  ctx.fillStyle = "rgba(80,40,25,0.2)";
-  ctx.fillRect(60, 56, 8, 18);
+  ctx.fillStyle = "rgba(80,40,25,0.18)";
+  ctx.fillRect(60, 54, 8, 18);
 
   // Sculpted lips
-  ctx.fillStyle = "#7a3b36";
+  ctx.fillStyle = feminine ? "#a33c42" : "#7a3b36";
   ctx.beginPath();
-  ctx.ellipse(64, 90, 15, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(64, 92, feminine ? 14 : 15, feminine ? 4.4 : 3.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (moustache) {
     ctx.fillStyle = "#5c3f26";
     ctx.beginPath();
-    ctx.moveTo(42, 84);
-    ctx.quadraticCurveTo(64, 75, 86, 84);
-    ctx.quadraticCurveTo(64, 88, 42, 84);
+    ctx.moveTo(42, 85);
+    ctx.quadraticCurveTo(64, 76, 86, 85);
+    ctx.quadraticCurveTo(64, 89, 42, 85);
     ctx.fill();
   }
   if (beard) {
     ctx.fillStyle = "#4d3522";
     ctx.beginPath();
-    ctx.ellipse(64, 106, 20, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(64, 108, 20, 10, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -274,6 +282,8 @@ const PROFILES = {
     wineGlass: true,
   },
 };
+
+export const CHARACTER_KINDS = Object.keys(PROFILES);
 
 export function createCharacter(kind, options = {}) {
   if (kind === "eddie") return createEddie();
@@ -511,121 +521,153 @@ export function createCharacter(kind, options = {}) {
   headGroup.add(cranium);
 
   // Curved front face patch aligned to +Z (phi = PI/2 faces +Z in Three.js SphereGeometry!)
+  const isFeminine = kind === "roz" || kind === "daphne";
   const faceTex = makeFaceTexture(
     p.skin,
     "#1a1410",
     !!(p.beard || options.disguise),
     !!(p.moustache || options.disguise),
-    !!p.glasses
+    !!p.glasses,
+    isFeminine
   );
   const faceMat = new THREE.MeshStandardMaterial({
-    map: faceTex,
+    color: faceTex ? 0xffffff : p.skin,
+    map: faceTex || null,
     roughness: 0.84,
     flatShading: false,
   });
+  // Anatomical vertical placement: hairline (theta=0.88, y=0.317) -> eyes (y=0.224) -> nose (y=0.188) -> lips (y=0.140)
   const facePatch = new THREE.Mesh(
-    new THREE.SphereGeometry(0.1475, 12, 10, Math.PI / 2 - 0.78, 1.56, 0.42, 1.95),
+    new THREE.SphereGeometry(0.1475, 14, 12, Math.PI / 2 - 0.72, 1.44, 0.88, 1.56),
     faceMat
   );
+  facePatch.name = "face_patch";
   facePatch.scale.set(0.92, 1.14, 0.96);
   facePatch.position.y = 0.21;
   headGroup.add(facePatch);
 
   // Sculpted 3D nose & ears
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.068, 4), skinMat);
-  nose.position.set(0, 0.205, 0.142);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.06, 4), skinMat);
+  nose.name = "face_nose";
+  nose.position.set(0, 0.19, 0.141);
   nose.rotation.x = Math.PI * 0.46;
   headGroup.add(nose);
 
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), skinMat);
+    ear.name = "face_ear";
     ear.scale.set(0.45, 1.15, 0.8);
     ear.position.set(side * 0.132, 0.205, -0.005);
     headGroup.add(ear);
   }
 
-  // Sculpted Hair / Hat Geometry
+  // Sculpted Hair / Hat Geometry — strictly clear of the front facePatch (+Z, y in [0.10..0.28])!
   const hairMat = mat(p.hair || 0x3b2818, 0.86);
+  const hairDoubleMat = new THREE.MeshStandardMaterial({
+    color: p.hair || 0x3b2818,
+    roughness: 0.86,
+    metalness: 0.04,
+    flatShading: true,
+    side: THREE.DoubleSide,
+  });
   const style = p.hairStyle;
   if (style === "frasier_bald") {
-    // Classic Frasier horseshoe hair ring around sides & back, smooth bald dome on top
+    // Classic Frasier horseshoe hair band around sides & back (-Z), smooth bald dome on top
+    // In CylinderGeometry, theta=PI is -Z (back of head) and theta=0 is +Z (front face).
     const fringe = new THREE.Mesh(
-      new THREE.TorusGeometry(0.128, 0.038, 6, 12, Math.PI * 1.32),
-      hairMat
+      new THREE.CylinderGeometry(0.142, 0.146, 0.085, 12, 1, false, Math.PI * 0.42, Math.PI * 1.16),
+      hairDoubleMat
     );
-    fringe.rotation.x = Math.PI / 2;
-    fringe.rotation.z = Math.PI * 0.84;
-    fringe.position.set(0, 0.22, -0.015);
+    fringe.name = "hair_fringe";
+    fringe.scale.set(0.96, 1, 0.98);
+    fringe.position.set(0, 0.23, -0.01);
     headGroup.add(fringe);
 
     const backHair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.148, 10, 8, Math.PI + 0.55, Math.PI - 1.1, 0.65, 1.25),
+      new THREE.SphereGeometry(0.15, 10, 8, Math.PI + 0.42, Math.PI - 0.84, 0.72, 1.25),
       hairMat
     );
+    backHair.name = "hair_back";
     backHair.scale.set(0.95, 1.08, 0.98);
     backHair.position.y = 0.21;
     headGroup.add(backHair);
   } else if (style === "parted" || style === "short" || style === "slick") {
+    // Top crown sits cleanly above the forehead hairline (theta <= 0.34*PI => y >= 0.30 in front)
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.154, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.153, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.34),
       hairMat
     );
+    cap.name = "hair_cap";
     cap.scale.set(0.94, 1.08, 0.98);
-    cap.position.set(0, 0.225, -0.008);
+    cap.position.set(0, 0.222, -0.008);
+    // Back & temple hair centered on phi = 1.5*PI (-Z) so +Z face stays 100% open
     const back = new THREE.Mesh(
-      new THREE.SphereGeometry(0.152, 10, 8, Math.PI + 0.45, Math.PI - 0.9, 0.45, 1.55),
+      new THREE.SphereGeometry(0.151, 12, 8, Math.PI + 0.32, Math.PI - 0.64, 0.42, 1.55),
       hairMat
     );
+    back.name = "hair_back";
     back.scale.set(0.95, 1.12, 0.98);
     back.position.y = 0.21;
     headGroup.add(cap, back);
   } else if (style === "bob") {
+    // Roz's sculpted auburn bob: crown above hairline + double-sided drape centered on BACK (-Z, theta=PI)
     const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new THREE.SphereGeometry(0.157, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.34),
       hairMat
     );
-    crown.scale.set(0.98, 1.1, 1.0);
-    crown.position.set(0, 0.225, -0.01);
+    crown.name = "hair_crown";
+    crown.scale.set(0.97, 1.08, 1.0);
+    crown.position.set(0, 0.222, -0.01);
+    // CylinderGeometry theta in [0.36*PI .. 1.64*PI] wraps sides & back (-Z), leaving [-65°..+65°] front face wide open!
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.156, 0.168, 0.26, 12, 1, true, Math.PI * 0.82, Math.PI * 1.36),
-      hairMat
+      new THREE.CylinderGeometry(0.152, 0.168, 0.24, 14, 1, true, Math.PI * 0.36, Math.PI * 1.28),
+      hairDoubleMat
     );
-    drape.position.set(0, 0.16, -0.01);
+    drape.name = "hair_drape";
+    drape.position.set(0, 0.165, -0.012);
     headGroup.add(crown, drape);
   } else if (style === "long") {
+    // Daphne's shoulder-length hair: crown above hairline + double-sided drape centered on BACK (-Z, theta=PI)
     const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      new THREE.SphereGeometry(0.157, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.34),
       hairMat
     );
-    crown.scale.set(0.98, 1.1, 1.0);
-    crown.position.set(0, 0.225, -0.01);
+    crown.name = "hair_crown";
+    crown.scale.set(0.97, 1.08, 1.0);
+    crown.position.set(0, 0.222, -0.01);
     const drape = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.156, 0.185, 0.42, 12, 1, true, Math.PI * 0.84, Math.PI * 1.32),
-      hairMat
+      new THREE.CylinderGeometry(0.152, 0.184, 0.38, 14, 1, true, Math.PI * 0.36, Math.PI * 1.28),
+      hairDoubleMat
     );
-    drape.position.set(0, 0.08, -0.015);
+    drape.name = "hair_drape";
+    drape.position.set(0, 0.095, -0.014);
     headGroup.add(crown, drape);
   } else if (style === "cap") {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.145, 0.11, 12), mat(0x1b273c));
+    crown.name = "hat_cap";
     crown.position.set(0, 0.36, 0);
     const brim = new THREE.Mesh(
       new THREE.CylinderGeometry(0.15, 0.16, 0.022, 10, 1, false, -0.8, 1.6),
       mat(0x111111, 0.35)
     );
+    brim.name = "hat_brim";
     brim.position.set(0, 0.315, 0.06);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.028, 12), mat(0xd4ad52, 0.35, 0.65));
+    band.name = "hat_band";
     band.position.set(0, 0.32, 0);
     headGroup.add(crown, brim, band);
   } else if (style === "beanie") {
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.158, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.156, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.36),
       mat(0x6e2d24)
     );
-    cap.scale.set(0.95, 1.18, 0.98);
-    cap.position.set(0, 0.24, 0);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.028, 6, 12), mat(0x572019));
+    cap.name = "hat_beanie";
+    cap.scale.set(0.95, 1.12, 0.98);
+    cap.position.set(0, 0.232, 0);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.144, 0.024, 6, 12), mat(0x572019));
+    cuff.name = "hat_beanie_cuff";
     cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(0, 0.28, 0);
+    cuff.position.set(0, 0.305, 0);
     headGroup.add(cap, cuff);
   } else if (style === "cork_hat" || style === "cork_crown" || style === "cork_admiral") {
     // Signature Cork Crew giant wine-cork headgear!
@@ -633,12 +675,15 @@ export function createCharacter(kind, options = {}) {
     const h = style === "cork_admiral" ? 0.36 : style === "cork_crown" ? 0.28 : 0.24;
     const r = style === "cork_admiral" ? 0.175 : 0.142;
     const cork = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.08, r * 0.92, h, 12), corkMat);
+    cork.name = "hat_cork";
     cork.position.set(0, 0.33 + h / 2, 0);
     cork.castShadow = true;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.04, 0.02, 6, 12), corkMat);
+    rim.name = "hat_cork_rim";
     rim.rotation.x = Math.PI / 2;
     rim.position.set(0, 0.33 + h, 0);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r * 0.97, 0.045, 12), mat(0x6e1824));
+    band.name = "hat_cork_band";
     band.position.set(0, 0.365, 0);
     headGroup.add(cork, rim, band);
   }

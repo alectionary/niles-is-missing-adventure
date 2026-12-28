@@ -119,7 +119,7 @@ export const PROLOGUE_SCENES = [
         id: "cap_2a_time",
         showAtMs: 300,
         style: "left: 2.5%; top: 4.5%; max-width: 42%;",
-        text: "Tuesday, 3:14 AM · Elliott Bay Towers, Unit 1901. While Frasier sleeps upstairs, an intruder slips straight to his Steinway…",
+        text: "Tuesday, 3:14 AM · Elliott Bay Towers, Unit 1901. While Frasier sleeps down the hall, an intruder slips straight to his Steinway…",
       },
     ],
     bubbles: [
